@@ -9,6 +9,7 @@ import { runCleanup } from "./scheduled";
 
 export { InboxDurableObject } from "./inbox";
 export { InboxRegistry } from "./registry";
+export { CreationLimiter } from "./limiter";
 
 export default {
     async fetch(request, env, ctx) {

@@ -321,6 +321,7 @@ Locally, put any of them in `.dev.vars` (copy `.dev.vars.example`).
 | `MAX_MESSAGE_BYTES`      | var    | `10485760` (10 MiB, capped at 25 MiB)                       | Largest accepted message.                                                                                                |
 | `MAX_INBOX_BYTES`        | var    | `52428800` (50 MiB)                                         | Storage quota per inbox.                                                                                                 |
 | `MAX_MESSAGES_PER_INBOX` | var    | `100`                                                       | Message quota per inbox.                                                                                                 |
+| `MAX_INBOXES_PER_HOUR`   | var    | `5`                                                         | New inboxes each client IP may create per rolling hour. Opening an inbox that already exists does not count.             |
 | `ZONE_ID`, `CF_TOKEN`    | secret | unset (off)                                                 | Create a per-address Email Routing rule for each inbox. See [step 4b](#4b-optional-per-address-routing-rules-needed-on-a-subdomain). |
 | `ADMIN_TOKEN`            | secret | unset (off)                                                 | Enables `POST /api/admin/cleanup`. See [Manual cleanup](#manual-cleanup).                                                |
 | `ORPHANED_EMAIL_ACTION`  | var    | `reject` (`wrangler.jsonc` sets `drop`)                     | What to do with mail for a domain other than `MAIL_DOMAIN`: `reject`, `forward` or `drop`.                               |
@@ -531,7 +532,10 @@ and eventually consistent ("not an accurate accounting system").
   must be 1–3 digits. Path characters can never reach storage. Durable Object routing is by
   name, and every method also checks the stored username, so one inbox can't read another's
   data.
-- **Rate limits.** 300 API requests and 10 inbox creations per minute, keyed by client IP.
+- **Rate limits.** 300 API requests and 10 inbox creations per minute, keyed by client IP,
+  plus 5 new inboxes per rolling hour per IP (`MAX_INBOXES_PER_HOUR`). The hourly limit is
+  exact: a `CreationLimiter` Durable Object per IP keeps the timestamps, because the rate
+  limiting binding only supports 10 s or 60 s periods. Reopening an existing inbox is free.
   People behind NAT or a VPN share that budget. The limiter is approximate by design, so it
   won't stop a distributed abuser. Consider Turnstile on inbox creation, or WAF rate-limiting
   rules, if abuse appears.

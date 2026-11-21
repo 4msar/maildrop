@@ -27,12 +27,17 @@
         "bindings": [
             { "name": "INBOX", "class_name": "InboxDurableObject" },
             { "name": "REGISTRY", "class_name": "InboxRegistry" },
+            { "name": "CREATION_LIMITER", "class_name": "CreationLimiter" },
         ],
     },
     "migrations": [
         {
             "tag": "v1",
             "new_sqlite_classes": ["InboxDurableObject", "InboxRegistry"],
+        },
+        {
+            "tag": "v2",
+            "new_sqlite_classes": ["CreationLimiter"],
         },
     ],
 
@@ -61,6 +66,8 @@
         "MAX_INBOX_BYTES": "52428800",
         "MAX_MESSAGE_BYTES": "10485760",
         "MAX_MESSAGES_PER_INBOX": "100",
+        // New inboxes each client IP may create per rolling hour (opening an existing one is free).
+        "MAX_INBOXES_PER_HOUR": "5",
         // Optional. Domain that inboxes receive mail at. Defaults to the host of SITE_URL,
         // then the host the UI is opened on (or, for inbound mail, the recipient's domain).
         // "MAIL_DOMAIN": "mail.example.com",

@@ -4,7 +4,7 @@
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { ApiError, ApiErrorCode, ConfigResponse } from "../shared/api-types";
-import { HEARTBEAT_INTERVAL_MS, INBOX_TTL_MS, getLimits, mailDomain } from "./lib/config";
+import { CREATE_WINDOW_MS, HEARTBEAT_INTERVAL_MS, INBOX_TTL_MS, getLimits, mailDomain } from "./lib/config";
 import { isValidMessageId, parseAttachmentIndex } from "./lib/ids";
 import { errorFields, log } from "./lib/log";
 import { extractAttachment } from "./lib/mime";
@@ -124,6 +124,24 @@ app.post("/inboxes", bodyLimit({ maxSize: 1024, onError: (c) => fail(c, 413, "ba
   }
 
   const stub = c.env.INBOX.getByName(username);
+
+  // Hourly creation limit per client. Opening an inbox that already exists does not count.
+  const existing = await stub.getInbox(username, domainFor(c));
+  if (!existing.ok) {
+    const max = getLimits(c.env).maxInboxesPerHour;
+    const quota = await c.env.CREATION_LIMITER.getByName(clientKey(c)).consume(max, CREATE_WINDOW_MS);
+    if (!quota.ok) {
+      const minutes = Math.max(1, Math.ceil(quota.retryAfterMs / 60_000));
+      c.header("Retry-After", String(Math.ceil(quota.retryAfterMs / 1000)));
+      return fail(
+        c,
+        429,
+        "rate_limited",
+        `You can create ${max} inboxes per hour. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
+      );
+    }
+  }
+
   const inbox = await stub.initialize(username, domainFor(c));
   // Creates the address's Email Routing rule when ZONE_ID and CF_TOKEN are set; otherwise
   // the inbox is just opened and reports "not_configured".

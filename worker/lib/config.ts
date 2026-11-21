@@ -27,7 +27,11 @@ export const REGISTRY_SHARDS = 8;
 /** Inboxes checked per shard per cron run. */
 export const CRON_BATCH_PER_SHARD = 100;
 
+/** Rolling window for the per-client inbox creation limit (maxInboxesPerHour). */
+export const CREATE_WINDOW_MS = HOUR_MS;
+
 export interface Limits {
+    maxInboxesPerHour: number;
     maxMessageBytes: number;
     maxInboxBytes: number;
     maxMessagesPerInbox: number;
@@ -40,6 +44,7 @@ function intVar(value: string | undefined, fallback: number): number {
 
 export function getLimits(env: Env): Limits {
     return {
+        maxInboxesPerHour: intVar(env.MAX_INBOXES_PER_HOUR, 5),
         // Email Routing rejects anything over 25 MiB before it reaches the Worker.
         maxMessageBytes: Math.min(
             intVar(env.MAX_MESSAGE_BYTES, 10 * 1024 * 1024),

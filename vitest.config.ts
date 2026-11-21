@@ -15,6 +15,8 @@ export default defineConfig({
           MAIL_DOMAIN: "mail.example.com",
           MAX_MESSAGE_BYTES: "1048576",
           MAX_MESSAGES_PER_INBOX: "5",
+          // The suite creates many inboxes from one "IP"; the hourly limit has its own test.
+          MAX_INBOXES_PER_HOUR: "1000",
           // Never call the real Cloudflare API from tests, even when .dev.vars has credentials.
           ZONE_ID: "",
           CF_TOKEN: "",
