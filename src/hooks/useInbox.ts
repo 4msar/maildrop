@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { InboxInfo, MessageSummary, RoutingStatus } from "../../shared/api-types";
 import { ApiRequestError, api } from "../lib/api";
+import { forgetInbox, rememberInbox } from "../lib/recentInboxes";
 
 const HEARTBEAT_MS = 60 * 60 * 1000; // matches HEARTBEAT_INTERVAL_MS on the server
 const POLL_VISIBLE_MS = 8_000;
@@ -40,8 +41,9 @@ export function useInbox(username: string) {
 
   const markExpired = useCallback(() => {
     alive.current = false;
+    forgetInbox(username);
     setState((s) => ({ ...s, status: "expired", messages: [], refreshing: false, routing: null }));
-  }, []);
+  }, [username]);
 
   const handleError = useCallback(
     (err: unknown) => {
@@ -58,6 +60,7 @@ export function useInbox(username: string) {
     try {
       const { inbox } = await api.heartbeat(username);
       lastHeartbeat.current = Date.now();
+      rememberInbox(inbox, false);
       setState((s) => ({ ...s, inbox }));
     } catch (err) {
       handleError(err);
@@ -95,6 +98,7 @@ export function useInbox(username: string) {
         }
         if (cancelled) return;
         lastHeartbeat.current = Date.now();
+        rememberInbox(inbox);
         setState((s) => ({ ...s, inbox, routing: routing ?? s.routing }));
         if (routing === null) {
           // Best effort: the badge simply stays hidden if this fails.
@@ -154,8 +158,9 @@ export function useInbox(username: string) {
     alive.current = false;
     try {
       await api.deleteInbox(username);
+      forgetInbox(username);
     } catch (err) {
-      if (err instanceof ApiRequestError && err.isGone) return; // Already gone: same outcome.
+      if (err instanceof ApiRequestError && err.isGone) return forgetInbox(username); // Already gone: same outcome.
       alive.current = true;
       throw err;
     }
@@ -169,6 +174,7 @@ export function useInbox(username: string) {
     if (!alive.current) return;
     try {
       const { inbox, routing } = await api.openInbox(username);
+      rememberInbox(inbox, false);
       setState((s) => ({ ...s, status: "ready", inbox, routing, error: null }));
     } catch (err) {
       handleError(err);

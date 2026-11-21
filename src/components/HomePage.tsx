@@ -3,6 +3,7 @@ import { checkUsername } from "../../shared/username";
 import { api } from "../lib/api";
 import { navigate } from "../lib/router";
 import { ShuffleIcon } from "./icons";
+import { RecentInboxes } from "./RecentInboxes";
 
 export function HomePage({ domain }: { domain: string }) {
   const [name, setName] = useState("");
@@ -105,6 +106,8 @@ export function HomePage({ domain }: { domain: string }) {
           )}
         </form>
       </div>
+
+      <RecentInboxes />
 
       <ul className="mt-8 grid gap-3 text-sm text-slate-600 sm:grid-cols-3 dark:text-slate-400">
         <li className="rounded-xl bg-white p-4 dark:bg-slate-900">

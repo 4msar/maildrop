@@ -47,6 +47,9 @@ export const api = {
       body: JSON.stringify(username ? { username } : {}),
     }),
 
+  /** Reads an inbox without extending its life (unlike heartbeat). */
+  getInbox: (username: string) => request<{ inbox: InboxInfo }>(inboxPath(username)),
+
   heartbeat: (username: string) =>
     request<{ inbox: InboxInfo }>(`${inboxPath(username)}/heartbeat`, { method: "POST" }),
 
