@@ -23,6 +23,8 @@ export default defineConfig({
           ADMIN_TOKEN: "test-admin-token",
           ORPHANED_EMAIL_ACTION: "reject",
           FORWARD_TO: "",
+          // Turnstile is off for the suite; test/turnstile.test.ts covers it.
+          TURNSTILE_SECRET: "",
         },
       },
     }),

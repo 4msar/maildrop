@@ -11,6 +11,7 @@ import { extractAttachment } from "./lib/mime";
 import { checkUsername, randomUsername } from "../shared/username";
 import type { InboxFailure } from "./inbox";
 import { runAdminCleanup } from "./admin";
+import { TURNSTILE_ACTION, turnstileEnabled, verifyTurnstile } from "./lib/turnstile";
 
 type AppEnv = { Bindings: Env; Variables: { username: string } };
 
@@ -18,7 +19,7 @@ export const app = new Hono<AppEnv>().basePath("/api");
 
 const INLINE_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
-function fail(c: Context<AppEnv>, status: 400 | 401 | 404 | 410 | 413 | 429 | 500, error: ApiErrorCode, message: string) {
+function fail(c: Context<AppEnv>, status: 400 | 401 | 403 | 404 | 410 | 413 | 429 | 500, error: ApiErrorCode, message: string) {
   return c.json<ApiError>({ error, message }, status);
 }
 
@@ -88,15 +89,20 @@ app.get("/config", (c) => {
     ttlHours: INBOX_TTL_MS / 3_600_000,
     heartbeatIntervalMinutes: HEARTBEAT_INTERVAL_MS / 60_000,
     maxMessageBytes: limits.maxMessageBytes,
+    turnstileSiteKey: turnstileEnabled(c.env) ? c.env.TURNSTILE_SITE_KEY.trim() : null,
   });
 });
 
-/** Create or open an inbox. Body: { "username"?: string }. Omit username for a random one. */
-app.post("/inboxes", bodyLimit({ maxSize: 1024, onError: (c) => fail(c, 413, "bad_request", "Body too large.") }), async (c) => {
+/**
+ * Create or open an inbox. Body: { "username"?: string, "turnstileToken"?: string }. Omit
+ * username for a random one. Creating a new inbox needs a Turnstile token when Turnstile is
+ * configured; without one the response is 403 challenge_required.
+ */
+app.post("/inboxes", bodyLimit({ maxSize: 4096, onError: (c) => fail(c, 413, "bad_request", "Body too large.") }), async (c) => {
   const { success } = await c.env.CREATE_LIMITER.limit({ key: clientKey(c) });
   if (!success) return fail(c, 429, "rate_limited", "Too many inboxes created. Try again in a minute.");
 
-  let body: { username?: unknown } = {};
+  let body: { username?: unknown; turnstileToken?: unknown } = {};
   if (c.req.header("content-type")?.includes("application/json")) {
     try {
       body = (await c.req.json()) ?? {};
@@ -128,6 +134,16 @@ app.post("/inboxes", bodyLimit({ maxSize: 1024, onError: (c) => fail(c, 413, "ba
   // Hourly creation limit per client. Opening an inbox that already exists does not count.
   const existing = await stub.getInbox(username, domainFor(c));
   if (!existing.ok) {
+    if (turnstileEnabled(c.env)) {
+      const token = typeof body.turnstileToken === "string" ? body.turnstileToken : "";
+      if (!token) return fail(c, 403, "challenge_required", "Please complete the verification to create an inbox.");
+      if (token.length > 2048) return fail(c, 400, "bad_request", "Invalid verification token.");
+      const check = await verifyTurnstile(c.env, token, c.req.header("cf-connecting-ip"), new URL(c.req.url).hostname);
+      if (!check.ok) {
+        log("warn", "turnstile.rejected", { action: TURNSTILE_ACTION, codes: check.codes.join(",") });
+        return fail(c, 403, "challenge_failed", "Verification failed. Please try again.");
+      }
+    }
     const max = getLimits(c.env).maxInboxesPerHour;
     const quota = await c.env.CREATION_LIMITER.getByName(clientKey(c)).consume(max, CREATE_WINDOW_MS);
     if (!quota.ok) {

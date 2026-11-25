@@ -1,4 +1,5 @@
 import type { ApiError, ConfigResponse, InboxInfo, MessageDetail, MessageSummary, RoutingStatus } from "../../shared/api-types";
+import { getTurnstileToken } from "./turnstile";
 
 export class ApiRequestError extends Error {
   readonly status: number;
@@ -40,12 +41,32 @@ const inboxPath = (username: string) => `/api/inboxes/${encodeURIComponent(usern
 export const api = {
   config: () => request<ConfigResponse>("/api/config"),
 
-  openInbox: (username?: string) =>
-    request<{ inbox: InboxInfo; routing: RoutingStatus }>("/api/inboxes", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(username ? { username } : {}),
-    }),
+  /**
+   * Creates or opens an inbox. Opening an existing inbox needs no challenge; creating one may
+   * answer 403 challenge_required, in which case a Turnstile token is fetched and sent once.
+   */
+  openInbox: async (username?: string) => {
+    const send = (turnstileToken?: string) =>
+      request<{ inbox: InboxInfo; routing: RoutingStatus }>("/api/inboxes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...(username ? { username } : {}), ...(turnstileToken ? { turnstileToken } : {}) }),
+      });
+    try {
+      return await send();
+    } catch (err) {
+      if (!(err instanceof ApiRequestError && err.code === "challenge_required")) throw err;
+    }
+    const { turnstileSiteKey } = await api.config();
+    if (!turnstileSiteKey) return send();
+    let token: string;
+    try {
+      token = await getTurnstileToken(turnstileSiteKey);
+    } catch {
+      throw new ApiRequestError(403, "challenge_failed", "Verification failed. Please reload the page and try again.");
+    }
+    return send(token);
+  },
 
   /** Reads an inbox without extending its life (unlike heartbeat). */
   getInbox: (username: string) => request<{ inbox: InboxInfo }>(inboxPath(username)),

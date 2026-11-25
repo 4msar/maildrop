@@ -24,3 +24,10 @@
 # With forward: comma-separated addresses, each a verified Email Routing destination.
 # Orphaned mail is rejected when none is set.
 # FORWARD_TO=me@example.com,ops@example.com
+#
+# Turnstile: when set, creating a new inbox requires a Turnstile token (TURNSTILE_SITE_KEY is in
+# wrangler.jsonc). In production: npx wrangler secret put TURNSTILE_SECRET
+# Cloudflare's always-pass test secret for local development:
+# TURNSTILE_SECRET=1x0000000000000000000000000000000AA
+# Optional comma-separated hostname allowlist (defaults to the request host).
+# TURNSTILE_HOSTNAMES=mail.example.com

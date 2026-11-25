@@ -76,6 +76,9 @@
         // ZONE_ID, CF_TOKEN and ADMIN_TOKEN are secrets: see .dev.vars.example.
         // Mail for any other domain: "reject", "forward" (to FORWARD_TO) or "drop".
         "ORPHANED_EMAIL_ACTION": "forward",
+        // Public Turnstile site key. Creating a new inbox is challenged only when the
+        // TURNSTILE_SECRET secret is also set (wrangler secret put TURNSTILE_SECRET).
+        "TURNSTILE_SITE_KEY": "0x4AAAAAAB0M8WqK7YNJIssq",
         // Comma-separated, verified Email Routing destination addresses for "forward".
         // "FORWARD_TO": "me@example.com",
     },

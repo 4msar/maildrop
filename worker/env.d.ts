@@ -16,4 +16,8 @@ interface Env {
     ADMIN_TOKEN?: string;
     /** Comma-separated, verified Email Routing destination addresses for ORPHANED_EMAIL_ACTION=forward. */
     FORWARD_TO?: string;
+    /** Turnstile secret for TURNSTILE_SITE_KEY. When set, creating a new inbox needs a Turnstile token. */
+    TURNSTILE_SECRET?: string;
+    /** Comma-separated hostnames a Turnstile token may come from. Defaults to the request's hostname. */
+    TURNSTILE_HOSTNAMES?: string;
 }

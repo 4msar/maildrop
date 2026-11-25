@@ -54,6 +54,8 @@ export type ApiErrorCode =
   | "inbox_expired"
   | "rate_limited"
   | "unauthorized"
+  | "challenge_required"
+  | "challenge_failed"
   | "bad_request"
   | "internal_error";
 
@@ -76,4 +78,6 @@ export interface ConfigResponse {
   ttlHours: number;
   heartbeatIntervalMinutes: number;
   maxMessageBytes: number;
+  /** Turnstile site key when creating an inbox is challenged; null otherwise. */
+  turnstileSiteKey: string | null;
 }
