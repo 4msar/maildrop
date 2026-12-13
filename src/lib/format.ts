@@ -29,3 +29,14 @@ export function senderName(from: string): string {
   const m = /^(.*?)\s*<([^>]+)>$/.exec(from);
   return (m?.[1] || m?.[2] || from || "Unknown sender").replace(/^"|"$/g, "");
 }
+
+export function senderAddress(from: string): string {
+  const m = /<([^>]+)>$/.exec(from);
+  return m?.[1] ?? from;
+}
+
+export function initials(name: string): string {
+  const parts = name.replace(/[^\p{L}\p{N}\s]/gu, " ").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  return (parts.length === 1 ? parts[0].slice(0, 2) : parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}

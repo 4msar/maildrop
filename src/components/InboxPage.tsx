@@ -1,11 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { checkUsername } from "../../shared/username";
 import { useInbox } from "../hooks/useInbox";
 import { useMailAlerts } from "../hooks/useMailAlerts";
 import { formatDuration, formatRelative } from "../lib/format";
 import { navigate } from "../lib/router";
 import { CopyButton } from "./CopyButton";
-import { BellIcon, BellOffIcon, ClockIcon, RefreshIcon, TrashIcon, VolumeIcon, VolumeOffIcon } from "./icons";
+import { AlertIcon, BellIcon, BellOffIcon, ClockIcon, EyeIcon, InboxIcon, MailIcon, PlusIcon, RefreshIcon, TrashIcon, VolumeIcon, VolumeOffIcon } from "./icons";
 import { MessageList } from "./MessageList";
 import { MessageView } from "./MessageView";
 import { RoutingBadge } from "./RoutingBadge";
@@ -40,7 +40,7 @@ function DeleteInboxConfirm({
       role="alertdialog"
       aria-labelledby="delete-inbox-title"
       aria-describedby="delete-inbox-desc"
-      className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-900/60 dark:bg-red-950/30"
+      className="fade-in mt-4 rounded-xl bg-red-50 p-4 ring-1 ring-red-200 ring-inset dark:bg-red-950/30 dark:ring-red-900/60"
     >
       <p id="delete-inbox-title" className="text-sm font-semibold text-red-800 dark:text-red-200">
         Delete this inbox?
@@ -61,7 +61,7 @@ function DeleteInboxConfirm({
           type="button"
           onClick={confirm}
           disabled={busy}
-          className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60"
+          className="btn bg-red-600 text-white hover:bg-red-700"
         >
           {busy ? "Deleting…" : "Delete inbox"}
         </button>
@@ -70,7 +70,7 @@ function DeleteInboxConfirm({
           onClick={onCancel}
           disabled={busy}
           autoFocus
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800"
+          className="btn btn-secondary"
         >
           Cancel
         </button>
@@ -88,11 +88,14 @@ function useNow(intervalMs: number) {
   return now;
 }
 
-function CenteredCard({ title, children }: { title: string; children: ReactNode }) {
+function CenteredCard({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
   return (
     <main className="mx-auto max-w-md px-4 py-20 text-center">
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <h1 className="text-xl font-semibold">{title}</h1>
+      <div className="enter surface p-8">
+        <span className="mx-auto grid size-12 place-items-center rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+          {icon}
+        </span>
+        <h1 className="mt-4 text-xl font-semibold">{title}</h1>
         {children}
       </div>
     </main>
@@ -103,11 +106,11 @@ export function InboxPage({ username, domain }: { username: string; domain: stri
   const valid = checkUsername(username);
   if (!valid.ok) {
     return (
-      <CenteredCard title="That address isn't valid">
+      <CenteredCard title="That address isn't valid" icon={<AlertIcon className="size-5" />}>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
           {valid.reason === "reserved_username" ? "This name is reserved." : "Inbox names use 3-32 lowercase letters, digits, '.', '_' or '-'."}
         </p>
-        <button type="button" onClick={() => navigate("/")} className="mt-6 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700">
+        <button type="button" onClick={() => navigate("/")} className="btn btn-primary mt-6">
           Choose another address
         </button>
       </CenteredCard>
@@ -161,20 +164,20 @@ function Inbox({ username, domain, reopen }: { username: string; domain: string;
 
   if (inbox.status === "expired") {
     return (
-      <CenteredCard title="This inbox has expired">
+      <CenteredCard title="This inbox has expired" icon={<ClockIcon className="size-5" />}>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-          No one visited <span className="font-medium break-all">{address}</span> for 24 hours, so it and its
+          No one visited <span className="font-mono font-medium break-all">{address}</span> for 24 hours, so it and its
           messages were deleted. You can open it again as a fresh, empty inbox.
         </p>
         <div className="mt-6 flex justify-center gap-2">
           <button
             type="button"
             onClick={reopen}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+            className="btn btn-primary"
           >
             Reopen this address
           </button>
-          <button type="button" onClick={() => navigate("/")} className="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+          <button type="button" onClick={() => navigate("/")} className="btn btn-secondary">
             New address
           </button>
         </div>
@@ -184,9 +187,9 @@ function Inbox({ username, domain, reopen }: { username: string; domain: string;
 
   if (inbox.status === "error") {
     return (
-      <CenteredCard title="Couldn't open this inbox">
+      <CenteredCard title="Couldn't open this inbox" icon={<AlertIcon className="size-5" />}>
         <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{inbox.error}</p>
-        <button type="button" onClick={reopen} className="mt-6 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700">
+        <button type="button" onClick={reopen} className="btn btn-primary mt-6">
           Try again
         </button>
       </CenteredCard>
@@ -197,33 +200,41 @@ function Inbox({ username, domain, reopen }: { username: string; domain: string;
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6">
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-xs font-medium tracking-wide text-slate-500 uppercase dark:text-slate-400">Your inbox</p>
-          {inbox.routing && <RoutingBadge status={inbox.routing} />}
-          {inbox.routing === "not_configured" && (
-            <button
-              type="button"
-              disabled={reconfiguring}
-              onClick={async () => {
-                setReconfiguring(true);
-                await inbox.reconfigureRouting();
-                setReconfiguring(false);
-              }}
-              title="Create the Email Routing rule for this address (and the inbox, if missing)"
-              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-brand-700 ring-1 ring-brand-600/30 ring-inset hover:bg-brand-50 disabled:opacity-60 dark:text-brand-100 dark:ring-brand-500/40 dark:hover:bg-brand-800/30"
-            >
-              <RefreshIcon className={`size-3 ${reconfiguring ? "animate-spin" : ""}`} />
-              {reconfiguring ? "Reconfiguring…" : "Reconfigure"}
-            </button>
-          )}
-        </div>
-        <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="font-mono text-lg font-semibold break-all sm:text-xl">{address}</p>
+      <section className="enter surface p-4 sm:p-5" aria-label="Inbox address">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="hidden size-11 shrink-0 place-items-center rounded-xl bg-brand-600 text-white shadow-sm sm:grid">
+              <MailIcon className="size-5" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">Your inbox</p>
+                {inbox.routing && <RoutingBadge status={inbox.routing} />}
+                {inbox.routing === "not_configured" && (
+                  <button
+                    type="button"
+                    disabled={reconfiguring}
+                    onClick={async () => {
+                      setReconfiguring(true);
+                      await inbox.reconfigureRouting();
+                      setReconfiguring(false);
+                    }}
+                    title="Create the Email Routing rule for this address (and the inbox, if missing)"
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-brand-700 ring-1 ring-brand-600/30 ring-inset hover:bg-brand-50 disabled:opacity-60 dark:text-brand-300 dark:ring-brand-500/40 dark:hover:bg-brand-800/30"
+                  >
+                    <RefreshIcon className={`size-3 ${reconfiguring ? "animate-spin" : ""}`} />
+                    {reconfiguring ? "Reconfiguring…" : "Reconfigure"}
+                  </button>
+                )}
+              </div>
+              <p className="mt-0.5 font-mono text-lg font-semibold break-all sm:text-xl">{address}</p>
+            </div>
+          </div>
           <div className="flex shrink-0 gap-2">
             <CopyButton text={address} />
-            <button type="button" onClick={() => navigate("/")} className="rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
-              New address
+            <button type="button" onClick={() => navigate("/")} className="btn btn-secondary">
+              <PlusIcon className="size-4" />
+              New
             </button>
             <button
               type="button"
@@ -231,7 +242,7 @@ function Inbox({ username, domain, reopen }: { username: string; domain: string;
               disabled={!inbox.inbox || confirmingDelete}
               aria-label="Delete inbox"
               title="Delete inbox"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-slate-700 dark:text-red-400 dark:hover:bg-red-950/40"
+              className="btn btn-danger"
             >
               <TrashIcon className="size-4" />
               <span className="hidden sm:inline">Delete</span>
@@ -249,29 +260,35 @@ function Inbox({ username, domain, reopen }: { username: string; domain: string;
             }}
           />
         )}
-        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-          <ClockIcon className="mr-1.5 inline size-3.5 align-[-2px]" />
-          {expiresIn !== null
-            ? `Kept alive while this page is open. Otherwise deleted in ${formatDuration(expiresIn)}.`
-            : "Opening inbox…"}
-          <span className="ml-1 hidden sm:inline">Anyone with this address can read it.</span>
-        </p>
+        <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+          <span className="chip" title="Visiting keeps the inbox alive">
+            <ClockIcon className="size-3.5" />
+            {expiresIn !== null ? `Kept alive while open · otherwise deleted in ${formatDuration(expiresIn)}` : "Opening inbox…"}
+          </span>
+          <span className="chip">
+            <EyeIcon className="size-3.5" />
+            Public: anyone with this address can read it
+          </span>
+        </div>
       </section>
 
       {inbox.error && (
-        <p role="alert" className="mt-4 rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+        <p role="alert" className="fade-in mt-4 flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200 ring-inset dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-900/60">
+          <AlertIcon className="size-4 shrink-0" />
           {inbox.error} Retrying automatically.
         </p>
       )}
 
-      <div className="mt-4 grid grid-cols-1 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:h-[calc(100vh-15rem)] lg:min-h-[32rem] lg:grid-cols-[22rem_1fr] dark:border-slate-800 dark:bg-slate-900">
-        <section className={`min-w-0 min-h-0 flex-col border-slate-200 lg:border-r dark:border-slate-800 ${selectedId ? "hidden lg:flex" : "flex"}`}>
-          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 dark:border-slate-800">
-            <h2 className="text-sm font-semibold">
-              Inbox{" "}
-              {inbox.messages.length > 0 && <span className="text-slate-500">({inbox.messages.length})</span>}
+      <div className="enter surface mt-4 grid grid-cols-1 overflow-hidden lg:h-[calc(100dvh-16rem)] lg:min-h-[32rem] lg:grid-cols-[22rem_1fr]" style={{ "--i": 1 } as CSSProperties}>
+        <section className={`min-w-0 min-h-0 flex-col border-slate-100 lg:border-r dark:border-slate-800 ${selectedId ? "hidden lg:flex" : "flex"}`}>
+          <div className="flex items-center justify-between border-b border-slate-100 py-1.5 pr-2 pl-4 dark:border-slate-800">
+            <h2 className="flex items-center gap-2 text-sm font-semibold">
+              Messages
+              {inbox.messages.length > 0 && (
+                <span className="font-normal text-slate-500 tabular-nums dark:text-slate-400">{inbox.messages.length}</span>
+              )}
               {unreadCount > 0 && (
-                <span className="ml-1.5 rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                <span className="rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px] font-semibold text-white tabular-nums">
                   {unreadCount} new
                 </span>
               )}
@@ -291,9 +308,9 @@ function Inbox({ username, domain, reopen }: { username: string; domain: string;
                         ? "Desktop notifications on"
                         : "Notify me about new mail"
                   }
-                  className={`rounded-md p-1.5 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-slate-800 ${alerts.notify ? "text-brand-600" : "text-slate-500"}`}
+                  className={`btn-icon ${alerts.notify ? "text-brand-600 dark:text-brand-400" : ""}`}
                 >
-                  {alerts.notify ? <BellIcon className="size-3.5" /> : <BellOffIcon className="size-3.5" />}
+                  {alerts.notify ? <BellIcon className="size-4" /> : <BellOffIcon className="size-4" />}
                 </button>
               )}
               <button
@@ -302,33 +319,43 @@ function Inbox({ username, domain, reopen }: { username: string; domain: string;
                 aria-pressed={alerts.sound}
                 aria-label={alerts.sound ? "Mute new mail sound" : "Play a sound for new mail"}
                 title={alerts.sound ? "Sound on" : "Sound off"}
-                className={`rounded-md p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 ${alerts.sound ? "text-brand-600" : "text-slate-500"}`}
+                className={`btn-icon ${alerts.sound ? "text-brand-600 dark:text-brand-400" : ""}`}
               >
-                {alerts.sound ? <VolumeIcon className="size-3.5" /> : <VolumeOffIcon className="size-3.5" />}
+                {alerts.sound ? <VolumeIcon className="size-4" /> : <VolumeOffIcon className="size-4" />}
               </button>
-            <button
-              type="button"
-              onClick={() => void inbox.refresh()}
-              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-              title={inbox.lastUpdated ? `Updated ${formatRelative(inbox.lastUpdated, now)}` : undefined}
-            >
-              <RefreshIcon className={`size-3.5 ${inbox.refreshing ? "animate-spin" : ""}`} />
-              Refresh
-            </button>
+              <button
+                type="button"
+                onClick={() => void inbox.refresh()}
+                aria-label="Refresh messages"
+                className="btn-icon"
+                title={inbox.lastUpdated ? `Refresh · updated ${formatRelative(inbox.lastUpdated, now)}` : "Refresh"}
+              >
+                <RefreshIcon className={`size-4 ${inbox.refreshing ? "animate-spin" : ""}`} />
+              </button>
             </div>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {inbox.status === "loading" ? (
               <ul className="animate-pulse divide-y divide-slate-100 dark:divide-slate-800" aria-busy="true" aria-label="Loading messages">
                 {[0, 1, 2].map((i) => (
-                  <li key={i} className="space-y-2 px-4 py-4">
-                    <div className="h-3 w-1/2 rounded bg-slate-200 dark:bg-slate-800" />
-                    <div className="h-3 w-3/4 rounded bg-slate-100 dark:bg-slate-800/60" />
+                  <li key={i} className="flex gap-3 px-4 py-4">
+                    <div className="size-10 shrink-0 rounded-full bg-slate-200 dark:bg-slate-800" />
+                    <div className="flex-1 space-y-2 pt-1">
+                      <div className="h-3 w-1/2 rounded bg-slate-200 dark:bg-slate-800" />
+                      <div className="h-3 w-3/4 rounded bg-slate-100 dark:bg-slate-800/60" />
+                    </div>
                   </li>
                 ))}
               </ul>
             ) : (
-              <MessageList messages={inbox.messages} unreadIds={alerts.unreadIds} selectedId={selectedId} onSelect={setSelectedId} now={now} />
+              <MessageList
+                messages={inbox.messages}
+                unreadIds={alerts.unreadIds}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                now={now}
+                address={address}
+              />
             )}
           </div>
         </section>
@@ -347,8 +374,13 @@ function Inbox({ username, domain, reopen }: { username: string; domain: string;
               onGone={inbox.onGone}
             />
           ) : (
-            <div className="hidden h-full items-center justify-center p-10 text-sm text-slate-500 lg:flex">
-              Select a message to read it.
+            <div className="hidden h-full flex-col items-center justify-center gap-3 bg-slate-50/60 p-10 text-center lg:flex dark:bg-slate-950/30">
+              <span className="grid size-12 place-items-center rounded-full bg-white text-slate-400 shadow-[0_0_0_1px_rgb(15_23_42/0.07)] dark:bg-slate-900 dark:text-slate-500 dark:shadow-[0_0_0_1px_rgb(255_255_255/0.07)]">
+                <InboxIcon className="size-5" />
+              </span>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                {inbox.messages.length > 0 ? "Select a message to read it." : "Messages you receive will open here."}
+              </p>
             </div>
           )}
         </section>

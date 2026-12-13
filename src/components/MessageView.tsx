@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { MessageDetail } from "../../shared/api-types";
 import { ApiRequestError, api } from "../lib/api";
-import { formatBytes, formatDateTime } from "../lib/format";
+import { formatBytes, formatDateTime, senderAddress, senderName } from "../lib/format";
+import { Avatar } from "./Avatar";
 import { HtmlPreview } from "./HtmlPreview";
 import { ArrowLeftIcon, ChevronDownIcon, DownloadIcon, PaperclipIcon, TrashIcon } from "./icons";
 
@@ -66,7 +67,7 @@ export function MessageView({ username, messageId, onBack, onDeleted, onGone }: 
       onClick={onBack}
       aria-label="Back to inbox"
       title="Back to inbox"
-      className="inline-flex shrink-0 items-center rounded-md p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden dark:text-slate-300 dark:hover:bg-slate-800"
+      className="btn-icon lg:hidden"
     >
       <ArrowLeftIcon className="size-4" />
     </button>
@@ -76,7 +77,7 @@ export function MessageView({ username, messageId, onBack, onDeleted, onGone }: 
     return (
       <div className="p-6">
         {backButton}
-        <p role="alert" className="mt-4 rounded-lg bg-red-50 p-4 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
+        <p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-700 ring-1 ring-red-200 ring-inset dark:bg-red-950/40 dark:text-red-300 dark:ring-red-900/60">
           {error}
         </p>
       </div>
@@ -85,9 +86,12 @@ export function MessageView({ username, messageId, onBack, onDeleted, onGone }: 
 
   if (!message) {
     return (
-      <div className="animate-pulse space-y-3 p-6" aria-busy="true" aria-label="Loading message">
+      <div className="animate-pulse space-y-4 p-6" aria-busy="true" aria-label="Loading message">
         <div className="h-6 w-2/3 rounded bg-slate-200 dark:bg-slate-800" />
-        <div className="h-4 w-1/3 rounded bg-slate-200 dark:bg-slate-800" />
+        <div className="flex items-center gap-3">
+          <div className="size-10 rounded-full bg-slate-200 dark:bg-slate-800" />
+          <div className="h-4 w-1/3 rounded bg-slate-200 dark:bg-slate-800" />
+        </div>
         <div className="h-64 rounded bg-slate-100 dark:bg-slate-800/60" />
       </div>
     );
@@ -101,38 +105,14 @@ export function MessageView({ username, messageId, onBack, onDeleted, onGone }: 
 
   return (
     <article className="flex h-full flex-col">
-      <header className="border-b border-slate-200 px-3 py-2 sm:px-4 dark:border-slate-800">
-        <div className="flex items-center gap-1.5">
+      <header className="border-b border-slate-100 px-3 pt-3 pb-3 sm:px-5 sm:pt-4 dark:border-slate-800">
+        <div className="flex items-start gap-2">
           {backButton}
-          <button
-            type="button"
-            onClick={() => setShowDetails((v) => !v)}
-            aria-expanded={showDetails}
-            aria-controls="message-details"
-            title={showDetails ? "Hide details" : "Show details"}
-            className="group flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-1 text-left hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            <h2 className={`min-w-0 text-base font-semibold sm:text-lg ${showDetails ? "break-words" : "truncate"}`}>
-              {message.subject || "(no subject)"}
-            </h2>
-            {!showDetails && message.attachments.length > 0 && (
-              <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-slate-500 dark:text-slate-400">
-                <PaperclipIcon className="size-3.5" />
-                {message.attachments.length}
-              </span>
-            )}
-            <ChevronDownIcon
-              className={`size-4 shrink-0 text-slate-500 transition-transform group-hover:text-slate-800 dark:text-slate-400 dark:group-hover:text-slate-200 ${showDetails ? "rotate-180" : ""}`}
-            />
-            <span className="sr-only">{showDetails ? "Hide details" : "Show details"}</span>
-          </button>
+          <h2 className="min-w-0 flex-1 pt-1 text-lg font-semibold text-balance break-words sm:text-xl">
+            {message.subject || "(no subject)"}
+          </h2>
           <div className="flex shrink-0 gap-1.5">
-            <a
-              href={api.rawUrl(username, messageId)}
-              download
-              title="Download .eml"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2 py-1.5 text-sm hover:bg-slate-50 sm:px-3 dark:border-slate-700 dark:hover:bg-slate-800"
-            >
+            <a href={api.rawUrl(username, messageId)} download title="Download .eml" aria-label="Download .eml" className="btn btn-secondary px-2.5 sm:px-3">
               <DownloadIcon className="size-4" />
               <span className="hidden sm:inline">.eml</span>
             </a>
@@ -142,7 +122,7 @@ export function MessageView({ username, messageId, onBack, onDeleted, onGone }: 
               disabled={deleting}
               aria-label="Delete message"
               title="Delete message"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-2 py-1.5 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50 sm:px-3 dark:border-slate-700 dark:text-red-400 dark:hover:bg-red-950/40"
+              className="btn btn-danger px-2.5 sm:px-3"
             >
               <TrashIcon className="size-4" />
               <span className="hidden sm:inline">{deleting ? "Deleting…" : "Delete"}</span>
@@ -150,64 +130,82 @@ export function MessageView({ username, messageId, onBack, onDeleted, onGone }: 
           </div>
         </div>
 
-        {showDetails && (
-          <div id="message-details" className="px-1.5 pt-1 pb-2">
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
-              <dt className="text-slate-500 dark:text-slate-400">From</dt>
-              <dd className="break-all">{message.from}</dd>
-              {message.to && (
-                <>
-                  <dt className="text-slate-500 dark:text-slate-400">To</dt>
-                  <dd className="break-all">{message.to}</dd>
-                </>
-              )}
-              {message.cc && (
-                <>
-                  <dt className="text-slate-500 dark:text-slate-400">Cc</dt>
-                  <dd className="break-all">{message.cc}</dd>
-                </>
-              )}
-              <dt className="text-slate-500 dark:text-slate-400">Received</dt>
-              <dd>{formatDateTime(message.receivedAt)}</dd>
-            </dl>
-
-            {message.attachments.length > 0 && (
-              <ul className="mt-3 flex flex-wrap gap-2" aria-label="Attachments">
-                {message.attachments.map((a) => (
-                  <li key={a.index}>
-                    <a
-                      href={api.attachmentUrl(username, messageId, a.index)}
-                      download={a.filename}
-                      className="flex max-w-xs items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm hover:border-brand-500 dark:border-slate-700 dark:bg-slate-800/60"
-                    >
-                      {PREVIEWABLE_IMAGES.has(a.mimeType) ? (
-                        <img
-                          src={api.attachmentUrl(username, messageId, a.index, true)}
-                          alt=""
-                          className="size-8 rounded object-cover"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <PaperclipIcon className="size-4 shrink-0 text-slate-400" />
-                      )}
-                      <span className="truncate">{a.filename}</span>
-                      <span className="shrink-0 text-xs text-slate-500">{formatBytes(a.size)}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
+        <div className="mt-3 flex items-start gap-3">
+          <Avatar name={senderName(message.from)} />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <p className="min-w-0 truncate text-sm">
+                <span className="font-semibold">{senderName(message.from)}</span>{" "}
+                <span className="text-slate-500 dark:text-slate-400">&lt;{senderAddress(message.from)}&gt;</span>
+              </p>
+              <time className="shrink-0 text-xs text-slate-500 tabular-nums dark:text-slate-400" dateTime={new Date(message.receivedAt).toISOString()}>
+                {formatDateTime(message.receivedAt)}
+              </time>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowDetails((v) => !v)}
+              aria-expanded={showDetails}
+              aria-controls="message-details"
+              className="group -ml-1 mt-0.5 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            >
+              {showDetails ? "Hide details" : "Show details"}
+              <ChevronDownIcon className={`size-3.5 transition-transform duration-200 ${showDetails ? "rotate-180" : ""}`} />
+            </button>
           </div>
+        </div>
+
+        {showDetails && (
+          <dl id="message-details" className="fade-in mt-2 grid sm:ml-13 grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 rounded-lg bg-slate-50 p-3 text-xs dark:bg-slate-950/60">
+            <dt className="text-slate-500 dark:text-slate-400">From</dt>
+            <dd className="break-all">{message.from}</dd>
+            {message.to && (
+              <>
+                <dt className="text-slate-500 dark:text-slate-400">To</dt>
+                <dd className="break-all">{message.to}</dd>
+              </>
+            )}
+            {message.cc && (
+              <>
+                <dt className="text-slate-500 dark:text-slate-400">Cc</dt>
+                <dd className="break-all">{message.cc}</dd>
+              </>
+            )}
+            <dt className="text-slate-500 dark:text-slate-400">Received</dt>
+            <dd>{formatDateTime(message.receivedAt)}</dd>
+          </dl>
+        )}
+
+        {message.attachments.length > 0 && (
+          <ul className="mt-3 flex flex-wrap gap-2 sm:ml-13" aria-label="Attachments">
+            {message.attachments.map((a) => (
+              <li key={a.index}>
+                <a
+                  href={api.attachmentUrl(username, messageId, a.index)}
+                  download={a.filename}
+                  className="flex max-w-xs items-center gap-2 rounded-lg bg-white px-2.5 py-1.5 text-sm shadow-[0_0_0_1px_rgb(15_23_42/0.1)] transition-shadow duration-150 hover:shadow-[0_0_0_1px_var(--color-brand-500)] dark:bg-slate-800/60 dark:shadow-[0_0_0_1px_rgb(255_255_255/0.1)]"
+                >
+                  {PREVIEWABLE_IMAGES.has(a.mimeType) ? (
+                    <img src={api.attachmentUrl(username, messageId, a.index, true)} alt="" className="size-7 rounded object-cover" loading="lazy" />
+                  ) : (
+                    <PaperclipIcon className="size-4 shrink-0 text-slate-400" />
+                  )}
+                  <span className="truncate">{a.filename}</span>
+                  <span className="shrink-0 text-xs text-slate-500 tabular-nums">{formatBytes(a.size)}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
         )}
 
         {message.malformed && (
-          <p className="mx-1.5 mt-1 mb-1 rounded-lg bg-amber-50 p-2.5 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          <p className="mt-3 rounded-lg bg-amber-50 p-2.5 text-sm text-amber-900 ring-1 ring-amber-200 ring-inset dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-900/60">
             This message could not be parsed. Download the .eml file to inspect it.
           </p>
         )}
       </header>
 
-      <div role="tablist" className="flex gap-1 border-b border-slate-200 px-4 dark:border-slate-800">
+      <div role="tablist" aria-label="Message format" className="flex gap-1 border-b border-slate-100 px-3 py-2 sm:px-5 dark:border-slate-800">
         {tabs
           .filter((t) => t.show)
           .map((t) => (
@@ -217,10 +215,10 @@ export function MessageView({ username, messageId, onBack, onDeleted, onGone }: 
               type="button"
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium transition ${
+              className={`rounded-md px-3 py-1 text-sm font-medium transition-colors duration-150 ${
                 tab === t.id
-                  ? "border-brand-600 text-brand-700 dark:text-brand-500"
-                  : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+                  : "text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
               }`}
             >
               {t.label}
@@ -235,7 +233,7 @@ export function MessageView({ username, messageId, onBack, onDeleted, onGone }: 
         {tab === "text" &&
           (message.text ? (
             // React escapes text content, so this is always rendered as plain text.
-            <pre className="p-4 font-sans text-sm whitespace-pre-wrap break-words sm:p-6">{message.text}</pre>
+            <pre className="p-4 font-sans text-sm leading-relaxed whitespace-pre-wrap break-words sm:p-6">{message.text}</pre>
           ) : (
             <p className="p-6 text-sm text-slate-500">This message has no plain-text part.</p>
           ))}
@@ -243,8 +241,8 @@ export function MessageView({ username, messageId, onBack, onDeleted, onGone }: 
           <table className="w-full text-left font-mono text-xs">
             <tbody>
               {message.headers.map((h, i) => (
-                <tr key={i} className="border-b border-slate-100 align-top dark:border-slate-800">
-                  <th className="py-1.5 pr-3 pl-4 font-semibold whitespace-nowrap">{h.key}</th>
+                <tr key={i} className="border-b border-slate-100 align-top even:bg-slate-50/60 dark:border-slate-800 dark:even:bg-slate-950/40">
+                  <th className="py-1.5 pr-3 pl-4 font-semibold whitespace-nowrap text-slate-600 sm:pl-5 dark:text-slate-300">{h.key}</th>
                   <td className="py-1.5 pr-4 break-all">{h.value}</td>
                 </tr>
               ))}

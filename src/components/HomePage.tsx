@@ -2,6 +2,7 @@ import { useState, type CSSProperties, type FormEvent, type ReactNode } from "re
 import { checkUsername } from "../../shared/username";
 import { api } from "../lib/api";
 import { navigate } from "../lib/router";
+import { Avatar } from "./Avatar";
 import { ArrowRightIcon, ClockIcon, EyeIcon, MailIcon, ShieldIcon, ShuffleIcon } from "./icons";
 import { RecentInboxes } from "./RecentInboxes";
 
@@ -67,26 +68,20 @@ export function HomePage({ domain }: { domain: string }) {
   return (
     <main className="relative isolate overflow-hidden">
       <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px] bg-[radial-gradient(60%_60%_at_50%_0%,color-mix(in_oklch,var(--color-brand-500)_14%,transparent),transparent)] dark:bg-[radial-gradient(60%_60%_at_50%_0%,color-mix(in_oklch,var(--color-brand-500)_18%,transparent),transparent)]"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px] bg-[radial-gradient(60%_60%_at_50%_0%,color-mix(in_oklch,var(--color-brand-500)_14%,transparent),transparent)]"
       />
 
-      <div className="mx-auto grid max-w-6xl gap-12 px-4 pt-14 pb-16 sm:pt-20 lg:grid-cols-[1.1fr_1fr] lg:items-start lg:gap-16">
+      <div className="mx-auto grid max-w-6xl gap-12 px-4 pt-12 pb-16 sm:pt-20 lg:grid-cols-[1.1fr_1fr] lg:items-start lg:gap-16">
         <section>
-          <p
-            className="enter inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-medium text-slate-600 shadow-[0_0_0_1px_rgb(15_23_42/0.08)] dark:bg-slate-900 dark:text-slate-300 dark:shadow-[0_0_0_1px_rgb(255_255_255/0.08)]"
-            style={stagger(0)}
-          >
-            <span className="size-1.5 rounded-full bg-brand-500" />
+          <p className="enter chip bg-white shadow-[0_0_0_1px_rgb(15_23_42/0.08)] dark:bg-slate-900" style={stagger(0)}>
+            <span className="size-1.5 rounded-full bg-brand-500" aria-hidden="true" />
             No signup · Deleted 24h after you leave
           </p>
 
-          <h1
-            className="enter mt-5 text-4xl font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl"
-            style={stagger(1)}
-          >
+          <h1 className="enter mt-5 text-4xl font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl" style={stagger(1)}>
             Disposable email,{" "}
-            <span className="bg-linear-to-r/oklch from-brand-600 to-cyan-500 bg-clip-text text-transparent">
+            <span className="bg-linear-to-r/oklch from-brand-600 to-cyan-500 bg-clip-text text-transparent dark:from-brand-400 dark:to-cyan-400">
               instantly
             </span>
             .
@@ -96,16 +91,13 @@ export function HomePage({ domain }: { domain: string }) {
             A throwaway inbox for sign-ups, testing and one-time codes. Messages show up live, no account needed.
           </p>
 
-          <div
-            className="enter mt-8 rounded-2xl bg-white p-2 shadow-[0_0_0_1px_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.06),0_8px_24px_-8px_rgb(15_23_42/0.12)] dark:bg-slate-900 dark:shadow-[0_0_0_1px_rgb(255_255_255/0.08)]"
-            style={stagger(3)}
-          >
+          <div className="enter surface mt-8 p-2" style={stagger(3)}>
             <form onSubmit={openCustom} noValidate>
               <label htmlFor="username" className="sr-only">
                 Inbox name
               </label>
               <div className="flex flex-col gap-2 sm:flex-row">
-                <div className="flex min-w-0 flex-1 items-center rounded-xl bg-slate-50 ring-brand-500/30 transition-shadow focus-within:ring-2 dark:bg-slate-950">
+                <div className="flex min-w-0 flex-1 items-center rounded-xl bg-slate-50 ring-brand-500/40 transition-shadow focus-within:ring-2 dark:bg-slate-950">
                   <input
                     id="username"
                     value={name}
@@ -120,14 +112,14 @@ export function HomePage({ domain }: { domain: string }) {
                     maxLength={32}
                     aria-invalid={error !== null}
                     aria-describedby={error ? "username-error" : undefined}
-                    className="min-w-0 flex-1 bg-transparent py-3.5 pl-4 font-mono text-[15px] outline-none placeholder:text-slate-400"
+                    className="min-w-0 flex-1 bg-transparent py-3.5 pl-4 font-mono text-base outline-none placeholder:text-slate-400 focus-visible:outline-none"
                   />
-                  <span className="truncate pr-4 font-mono text-[15px] text-slate-400">@{domain}</span>
+                  <span className="max-w-[55%] truncate pr-4 font-mono text-base text-slate-400">@{domain}</span>
                 </div>
                 <button
                   type="submit"
                   disabled={busy !== null || name.trim() === ""}
-                  className="press group inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 py-3.5 pr-4 pl-5 font-medium text-white hover:bg-slate-800 disabled:opacity-40 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+                  className="btn btn-dark group rounded-xl py-3.5 pr-4 pl-5 text-base"
                 >
                   {busy === "custom" ? "Opening…" : "Open inbox"}
                   <ArrowRightIcon className="nudge size-4" />
@@ -137,12 +129,7 @@ export function HomePage({ domain }: { domain: string }) {
 
             <div className="flex flex-wrap items-center justify-between gap-2 px-2 pt-3 pb-1">
               <span className="text-sm text-slate-500 dark:text-slate-400">No name in mind?</span>
-              <button
-                type="button"
-                onClick={openRandom}
-                disabled={busy !== null}
-                className="press inline-flex items-center gap-2 rounded-lg bg-brand-600 py-2 pr-3.5 pl-3 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60"
-              >
+              <button type="button" onClick={openRandom} disabled={busy !== null} className="btn btn-primary">
                 <ShuffleIcon className="size-4" />
                 {busy === "random" ? "Creating…" : "Generate a random address"}
               </button>
@@ -150,7 +137,7 @@ export function HomePage({ domain }: { domain: string }) {
           </div>
 
           {error && (
-            <p id="username-error" role="alert" className="alert-in mt-3 text-sm text-red-600 dark:text-red-400">
+            <p id="username-error" role="alert" className="fade-in mt-3 text-sm text-red-600 dark:text-red-400">
               {error}
             </p>
           )}
@@ -164,10 +151,14 @@ export function HomePage({ domain }: { domain: string }) {
       </div>
 
       <section aria-label="How maildrop works" className="mx-auto max-w-6xl px-4 pb-20">
-        <ul className="grid gap-px overflow-hidden rounded-2xl bg-slate-200 sm:grid-cols-3 dark:bg-slate-800">
+        <ul className="surface grid overflow-hidden sm:grid-cols-3">
           {FEATURES.map((f, i) => (
-            <li key={f.title} className="enter bg-white p-6 dark:bg-slate-900" style={stagger(5 + i)}>
-              <span className="grid size-8 place-items-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-500">
+            <li
+              key={f.title}
+              className="enter border-slate-100 p-6 not-first:border-t sm:not-first:border-t-0 sm:not-first:border-l dark:border-slate-800"
+              style={stagger(5 + i)}
+            >
+              <span className="grid size-8 place-items-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-400">
                 {f.icon}
               </span>
               <h2 className="mt-4 font-semibold">{f.title}</h2>
@@ -184,7 +175,7 @@ function InboxPreview({ domain }: { domain: string }) {
   return (
     <figure
       aria-label="Example of an inbox receiving messages"
-      className="enter hidden overflow-hidden rounded-2xl bg-white shadow-[0_0_0_1px_rgb(15_23_42/0.06),0_1px_2px_-1px_rgb(15_23_42/0.06),0_24px_48px_-16px_rgb(15_23_42/0.18)] lg:block dark:bg-slate-900 dark:shadow-[0_0_0_1px_rgb(255_255_255/0.08)]"
+      className="enter surface hidden overflow-hidden shadow-[0_0_0_1px_rgb(15_23_42/0.07),0_24px_48px_-16px_rgb(15_23_42/0.2)] lg:block"
       style={stagger(3)}
     >
       <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
@@ -193,15 +184,13 @@ function InboxPreview({ domain }: { domain: string }) {
         </span>
         <div className="min-w-0">
           <p className="truncate font-mono text-sm font-medium">hello@{domain}</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Waiting for mail · updates live</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Updates live · no refresh needed</p>
         </div>
       </div>
       <ul className="divide-y divide-slate-100 dark:divide-slate-800">
         {SAMPLE_MESSAGES.map((m, i) => (
-          <li key={m.subject} className="arrive flex items-start gap-3 px-5 py-4" style={stagger(i)}>
-            <span
-              className={`mt-1.5 size-2 shrink-0 rounded-full ${m.unread ? "bg-brand-500" : "bg-transparent"}`}
-            />
+          <li key={m.subject} className="arrive flex items-center gap-3 px-5 py-3.5" style={stagger(i)}>
+            <Avatar name={m.from} size="sm" />
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-3">
                 <p className={`truncate text-sm ${m.unread ? "font-semibold" : "text-slate-600 dark:text-slate-400"}`}>
@@ -211,6 +200,7 @@ function InboxPreview({ domain }: { domain: string }) {
               </div>
               <p className="mt-0.5 truncate text-sm text-slate-600 dark:text-slate-400">{m.subject}</p>
             </div>
+            <span className={`size-2 shrink-0 rounded-full ${m.unread ? "bg-brand-500" : "bg-transparent"}`} />
           </li>
         ))}
       </ul>

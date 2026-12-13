@@ -31,10 +31,10 @@ export function RecentInboxes() {
 
   return (
     <section aria-labelledby="recent-heading" className="mt-8">
-      <h2 id="recent-heading" className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-300">
+      <h2 id="recent-heading" className="mb-3 text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
         Your recent inboxes
       </h2>
-      <ul className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+      <ul className="surface divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
         {recent.map((r) => (
           <li key={r.username}>
             <a
@@ -44,11 +44,11 @@ export function RecentInboxes() {
                 e.preventDefault();
                 navigate(`/inbox/${r.username}`);
               }}
-              className="flex items-center gap-3 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-slate-800/60"
+              className="group flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-slate-50 focus-visible:-outline-offset-2 dark:hover:bg-slate-800/60"
             >
               <MailIcon className="size-4 shrink-0 text-brand-600" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{r.address}</span>
+                <span className="block truncate font-mono text-sm font-medium">{r.address}</span>
                 <span className="block text-xs text-slate-500 dark:text-slate-400">
                   Opened {formatRelative(r.openedAt, now)}
                 </span>

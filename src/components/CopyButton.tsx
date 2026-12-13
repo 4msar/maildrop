@@ -32,10 +32,10 @@ export function CopyButton({ text, className = "" }: { text: string; className?:
     <button
       type="button"
       onClick={async () => setCopied(await copyText(text))}
-      className={`inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${className}`}
+      className={`btn btn-primary ${className}`}
       aria-live="polite"
     >
-      {copied ? <CheckIcon className="size-4" /> : <CopyIcon className="size-4" />}
+      {copied ? <CheckIcon key="check" className="fade-in size-4" /> : <CopyIcon key="copy" className="size-4" />}
       {copied ? "Copied" : "Copy"}
     </button>
   );
