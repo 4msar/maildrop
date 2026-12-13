@@ -19,3 +19,63 @@
     @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
   }
 }
+
+@theme {
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+    filter: blur(4px);
+  }
+}
+
+@keyframes enter-down {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+    filter: blur(2px);
+  }
+}
+
+@layer components {
+  .enter {
+    animation: enter 460ms var(--ease-out-quint) both;
+    animation-delay: calc(var(--i, 0) * 70ms);
+  }
+  .arrive {
+    animation: enter-down 380ms var(--ease-out-quint) both;
+    animation-delay: calc(700ms + var(--i, 0) * 160ms);
+  }
+  .alert-in {
+    animation: enter-down 200ms var(--ease-out-quint) both;
+  }
+  .press {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: 160ms;
+    transition-timing-function: var(--ease-out-quint);
+  }
+  .press:not(:disabled):active {
+    transform: scale(0.97);
+  }
+  .nudge {
+    transition: transform 200ms var(--ease-out-quint);
+  }
+  .group:not(:disabled):hover .nudge {
+    transform: translateX(2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enter,
+  .arrive,
+  .alert-in {
+    animation: none;
+  }
+  .press:not(:disabled):active,
+  .group:hover .nudge {
+    transform: none;
+  }
+}
