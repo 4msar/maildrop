@@ -33,7 +33,7 @@ export function HtmlPreview({ html, attachments, attachmentUrl }: Props) {
       FORBID_TAGS: ["form", "input", "button", "textarea", "select", "option", "iframe", "frame", "frameset",
         "object", "embed", "applet", "base", "meta", "link", "script", "noscript", "svg", "math", "template"],
       FORBID_ATTR: ["action", "formaction", "ping", "srcset", "autofocus"],
-    });
+    }) ?? document.createDocumentFragment();
 
     let remote = false;
     fragment.querySelectorAll<HTMLElement>("[src], [background], [style]").forEach((el) => {
