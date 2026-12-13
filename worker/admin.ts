@@ -1,8 +1,8 @@
 // Manually triggered cleanup (POST /api/admin/cleanup). Deletes every literal Email Routing
 // rule for an inbox address at the mail domain and every inbox: those in the registry and those
 // named by a rule. Rules for reserved names (postmaster@, abuse@, ...) are never touched.
-// With `includeDurableObjects`, it also wipes every Durable Object of this Worker that holds
-// data (inboxes, registry shards, creation limiters), linked to an inbox or not.
+// It then wipes every Durable Object of this Worker that holds data, in all of its namespaces
+// (inboxes, registry shards, creation limiters), linked to an inbox or not.
 //
 // Work is done in batches of `limit` so one request stays under the Workers subrequest
 // limit; the response says whether anything is left, so call it again until `done` is true.
@@ -24,9 +24,11 @@ export interface CleanupReport {
   routingConfigured: boolean;
   rules: { found: number; deleted: number; failed: number; skipped: string[]; addresses: string[] };
   inboxes: { found: number; deleted: number; failed: number; usernames: string[] };
-  /** Present only with include=do. */
-  durableObjects?: {
-    /** False when ACCOUNT_ID / CF_TOKEN are unset, so objects were not listed. */
+  durableObjects: {
+    /**
+     * False when ACCOUNT_ID / CF_TOKEN are unset: objects cannot be listed, so only the
+     * registry shards (whose names are known) are wiped.
+     */
     configured: boolean;
     found: number;
     deleted: number;
@@ -58,7 +60,7 @@ async function wipeObject(env: Env, obj: DoObjectRef): Promise<void> {
 
 export async function runAdminCleanup(
   env: Env,
-  opts: { dryRun: boolean; limit: number; domain: string; includeDurableObjects?: boolean },
+  opts: { dryRun: boolean; limit: number; domain: string },
 ): Promise<CleanupReport> {
   const { domain } = opts;
   const cfg = getRoutingConfig(env);
@@ -88,9 +90,13 @@ export async function runAdminCleanup(
     routingConfigured: cfg !== null,
     rules: { found: rules.length, deleted: 0, failed: 0, skipped, addresses: ruleBatch.map((r) => r.address) },
     inboxes: { found: allInboxes.length, deleted: 0, failed: 0, usernames: inboxBatch },
+    durableObjects: { configured: false, found: 0, deleted: 0, failed: 0, byBinding: {} },
     done: rules.length <= opts.limit && allInboxes.length <= opts.limit,
   };
-  if (opts.dryRun) return report;
+  if (opts.dryRun) {
+    await cleanupDurableObjects(env, opts, report, report.done);
+    return report;
+  }
 
   // Rules first, so no new mail is routed to an inbox while it is being wiped.
   await inBatches(ruleBatch, async (rule) => {
@@ -116,23 +122,49 @@ export async function runAdminCleanup(
   });
 
   report.done = report.done && report.rules.failed === 0 && report.inboxes.failed === 0;
-  if (opts.includeDurableObjects) await cleanupDurableObjects(env, opts, report);
+  await cleanupDurableObjects(env, opts, report, report.done);
   log("info", "admin.cleanup", {
     rulesDeleted: report.rules.deleted,
     rulesFailed: report.rules.failed,
     inboxesDeleted: report.inboxes.deleted,
     inboxesFailed: report.inboxes.failed,
-    durableObjectsDeleted: report.durableObjects?.deleted,
-    durableObjectsFailed: report.durableObjects?.failed,
+    durableObjectsDeleted: report.durableObjects.deleted,
+    durableObjectsFailed: report.durableObjects.failed,
     done: report.done,
   });
   return report;
 }
 
-/** Runs after the inbox step, so it only sees objects that step did not reach. */
-async function cleanupDurableObjects(env: Env, opts: { dryRun: boolean; limit: number }, report: CleanupReport): Promise<void> {
+/** Without the Durable Objects API, registry shards are the only objects whose names are known. */
+async function nonEmptyRegistryShards(env: Env): Promise<DoObjectRef[]> {
+  const out: DoObjectRef[] = [];
+  for (let shard = 0; shard < REGISTRY_SHARDS; shard++) {
+    const name = `shard-${shard}`;
+    if ((await env.REGISTRY.getByName(name).list("", 1)).length > 0) {
+      out.push({ binding: "REGISTRY", id: env.REGISTRY.idFromName(name).toString() });
+    }
+  }
+  return out;
+}
+
+/** Registry shards go last: until the inbox step is done, they list the inboxes still to wipe. */
+const WIPE_ORDER: Record<DoBinding, number> = { INBOX: 0, CREATION_LIMITER: 1, REGISTRY: 2 };
+
+/**
+ * Runs after the inbox step, so it only sees objects that step did not reach. Registry shards
+ * are only wiped once `inboxesDone` is true, so a later batch can still find its inboxes.
+ */
+async function cleanupDurableObjects(
+  env: Env,
+  opts: { dryRun: boolean; limit: number },
+  report: CleanupReport,
+  inboxesDone: boolean,
+): Promise<void> {
   const cfg = getDoApiConfig(env);
-  const objects = cfg ? await listStoredObjects(cfg) : [];
+  const listed = cfg ? await listStoredObjects(cfg) : await nonEmptyRegistryShards(env);
+  const objects = (inboxesDone ? listed : listed.filter((o) => o.binding !== "REGISTRY")).sort(
+    (a, b) => WIPE_ORDER[a.binding] - WIPE_ORDER[b.binding],
+  );
   const batch = objects.slice(0, opts.limit);
   const byBinding: Partial<Record<DoBinding, number>> = {};
   for (const obj of objects) byBinding[obj.binding] = (byBinding[obj.binding] ?? 0) + 1;

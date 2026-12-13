@@ -3,7 +3,9 @@
 // an in-memory fake of the Cloudflare API.
 
 import { describe, expect, it } from "vitest";
+import { env } from "cloudflare:test";
 import { listDomainRules, type RoutingConfig } from "../worker/lib/routing";
+import { registryShardFor } from "../worker/registry";
 import { api, buildEmail, createInbox, deliver } from "./helpers";
 
 const cleanup = (query = "", token: string | null = "test-admin-token") =>
@@ -50,14 +52,36 @@ describe("admin cleanup", () => {
 
     const empty = (await (await cleanup()).json()) as any;
     expect(empty).toMatchObject({ done: true, inboxes: { found: 0 } });
-    expect(empty.durableObjects).toBeUndefined();
+    expect(empty.durableObjects).toEqual({ configured: false, found: 0, deleted: 0, failed: 0, byBinding: {} });
   });
 
-  it("include=do reports Durable Objects as unconfigured without ACCOUNT_ID", async () => {
+  it("wipes leftover registry shards without ACCOUNT_ID", async () => {
     await createInbox("wipe-do");
-    const res = (await (await cleanup("?include=do")).json()) as any;
-    expect(res.durableObjects).toEqual({ configured: false, found: 0, deleted: 0, failed: 0, byBinding: {} });
-    expect(res).toMatchObject({ done: true, inboxes: { deleted: 1 } });
+    // A registry entry with no inbox behind it is still wiped from its shard.
+    await env.REGISTRY.getByName(registryShardFor("ghost-inbox")).track("ghost-inbox", Date.now() + 60_000);
+
+    const dry = (await (await cleanup("?dry_run=1")).json()) as any;
+    expect(dry.inboxes.usernames).toEqual(["ghost-inbox", "wipe-do"]);
+    expect(dry.durableObjects.configured).toBe(false);
+    expect(dry.durableObjects.byBinding.REGISTRY).toBeGreaterThan(0);
+
+    const res = (await (await cleanup()).json()) as any;
+    expect(res).toMatchObject({ done: true, inboxes: { deleted: 2 } });
+    expect(res.durableObjects.failed).toBe(0);
+
+    const after = (await (await cleanup("?dry_run=1")).json()) as any;
+    expect(after).toMatchObject({ done: true, inboxes: { found: 0 }, durableObjects: { found: 0 } });
+  });
+
+  it("holds registry shards back until every inbox is wiped", async () => {
+    for (const u of ["hold-a", "hold-b"]) await createInbox(u);
+    const first = (await (await cleanup("?limit=1")).json()) as any;
+    expect(first.done).toBe(false);
+    expect(first.durableObjects.byBinding.REGISTRY).toBeUndefined();
+
+    const second = (await (await cleanup("?limit=1")).json()) as any;
+    expect(second).toMatchObject({ done: true, inboxes: { found: 1, deleted: 1 } });
+    for (const u of ["hold-a", "hold-b"]) expect((await api(`/api/inboxes/${u}/messages`)).status).toBe(404);
   });
 });
 
