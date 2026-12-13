@@ -462,6 +462,18 @@ The response lists the counts found, deleted and failed, the addresses and usern
 batch, and any `skipped` reserved addresses. Rules are only seen when `ZONE_ID` and
 `CF_TOKEN` are set (`routingConfigured`).
 
+Add `include=do` to also wipe every Durable Object of this Worker that still holds data,
+whether or not an inbox points to it: orphaned inbox objects, registry shards and creation
+limiters. Objects are listed through the Cloudflare API, so this needs the account id and
+`CF_TOKEN` with **Account › Workers Scripts › Read** as well. The response then has a
+`durableObjects` section (`configured`, `found`, `deleted`, `failed`, `byBinding`), and
+`limit` also caps the objects wiped per call:
+
+```bash
+npx wrangler secret put ACCOUNT_ID
+curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "https://<your-host>/api/admin/cleanup?include=do&dry_run=1"
+```
+
 ### Monitoring
 
 Workers Observability is enabled (`observability.enabled`). Every log line is JSON with an

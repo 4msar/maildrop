@@ -211,6 +211,8 @@ async function tokenMatches(given: string, expected: string): Promise<boolean> {
  * Requires `Authorization: Bearer <ADMIN_TOKEN>`; returns 404 when ADMIN_TOKEN is unset.
  * `?dry_run=1` only reports what would be deleted. `?limit=N` (1-500, default 40) caps the
  * rules and inboxes handled per call; repeat until the response has `"done": true`.
+ * `?include=do` also wipes every Durable Object of this Worker that holds data, linked to an
+ * inbox or not (needs ACCOUNT_ID, and CF_TOKEN with Workers Scripts > Read).
  */
 app.post("/admin/cleanup", async (c) => {
   const expected = c.env.ADMIN_TOKEN?.trim();
@@ -224,8 +226,11 @@ app.post("/admin/cleanup", async (c) => {
     return fail(c, 400, "bad_request", "limit must be an integer from 1 to 500.");
   }
   const dryRun = ["1", "true"].includes(c.req.query("dry_run") ?? "");
+  const include = new Set((c.req.query("include") ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean));
   try {
-    return c.json(await runAdminCleanup(c.env, { dryRun, limit, domain: domainFor(c) }));
+    return c.json(
+      await runAdminCleanup(c.env, { dryRun, limit, domain: domainFor(c), includeDurableObjects: include.has("do") }),
+    );
   } catch (err) {
     log("error", "admin.cleanup_failed", errorFields(err));
     return fail(c, 500, "internal_error", err instanceof Error ? err.message : "Cleanup failed.");

@@ -8,10 +8,12 @@ interface Env {
     SITE_URL?: string;
     /** Zone that receives mail. With CF_TOKEN, enables per-address Email Routing rules. */
     ZONE_ID?: string;
-    /** API token with "Zone > Email Routing Rules > Edit" on ZONE_ID. */
+    /** API token with "Zone > Email Routing Rules > Edit" on ZONE_ID (plus "Account > Workers Scripts > Read" for include=do). */
     CF_TOKEN?: string;
     /** Worker that routing rules send mail to. Defaults to "maildrop". */
     EMAIL_WORKER_NAME?: string;
+    /** Account that owns this Worker. With CF_TOKEN, lets POST /api/admin/cleanup?include=do list Durable Objects. */
+    ACCOUNT_ID?: string;
     /** Bearer token for POST /api/admin/cleanup. The route is disabled (404) when unset. */
     ADMIN_TOKEN?: string;
     /** Comma-separated, verified Email Routing destination addresses for ORPHANED_EMAIL_ACTION=forward. */

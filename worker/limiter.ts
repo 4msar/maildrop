@@ -28,4 +28,10 @@ export class CreationLimiter extends DurableObject<Env> {
   async alarm(): Promise<void> {
     await this.ctx.storage.deleteAll();
   }
+
+  /** Admin cleanup: forgets this client's recent creations. */
+  async wipe(): Promise<void> {
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+  }
 }

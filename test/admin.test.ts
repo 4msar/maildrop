@@ -50,6 +50,14 @@ describe("admin cleanup", () => {
 
     const empty = (await (await cleanup()).json()) as any;
     expect(empty).toMatchObject({ done: true, inboxes: { found: 0 } });
+    expect(empty.durableObjects).toBeUndefined();
+  });
+
+  it("include=do reports Durable Objects as unconfigured without ACCOUNT_ID", async () => {
+    await createInbox("wipe-do");
+    const res = (await (await cleanup("?include=do")).json()) as any;
+    expect(res.durableObjects).toEqual({ configured: false, found: 0, deleted: 0, failed: 0, byBinding: {} });
+    expect(res).toMatchObject({ done: true, inboxes: { deleted: 1 } });
   });
 });
 

@@ -20,19 +20,30 @@ export function registryStub(env: Env, username: string) {
 }
 
 export class InboxRegistry extends DurableObject<Env> {
-  constructor(ctx: DurableObjectState, env: Env) {
-    super(ctx, env);
-    this.ctx.storage.sql.exec(`
-      CREATE TABLE IF NOT EXISTS inboxes (
-        username TEXT PRIMARY KEY,
-        check_after INTEGER NOT NULL
-      );
-      CREATE INDEX IF NOT EXISTS inboxes_check_after ON inboxes(check_after);
-    `);
+  private schemaReady = false;
+
+  private get sql(): SqlStorage {
+    if (!this.schemaReady) {
+      this.ctx.storage.sql.exec(`
+        CREATE TABLE IF NOT EXISTS inboxes (
+          username TEXT PRIMARY KEY,
+          check_after INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS inboxes_check_after ON inboxes(check_after);
+      `);
+      this.schemaReady = true;
+    }
+    return this.ctx.storage.sql;
+  }
+
+  /** Admin cleanup: deletes this shard's whole index. */
+  async wipe(): Promise<void> {
+    await this.ctx.storage.deleteAll();
+    this.schemaReady = false;
   }
 
   track(username: string, checkAfter: number): void {
-    this.ctx.storage.sql.exec(
+    this.sql.exec(
       `INSERT INTO inboxes (username, check_after) VALUES (?, ?)
        ON CONFLICT(username) DO UPDATE SET check_after = excluded.check_after`,
       username,
@@ -41,11 +52,11 @@ export class InboxRegistry extends DurableObject<Env> {
   }
 
   untrack(username: string): void {
-    this.ctx.storage.sql.exec(`DELETE FROM inboxes WHERE username = ?`, username);
+    this.sql.exec(`DELETE FROM inboxes WHERE username = ?`, username);
   }
 
   due(now: number, limit: number): string[] {
-    return this.ctx.storage.sql
+    return this.sql
       .exec<{ username: string }>(
         `SELECT username FROM inboxes WHERE check_after <= ? ORDER BY check_after LIMIT ?`,
         now,
@@ -57,7 +68,7 @@ export class InboxRegistry extends DurableObject<Env> {
 
   /** Usernames in name order, starting after `after`. Used by the admin cleanup. */
   list(after: string, limit: number): string[] {
-    return this.ctx.storage.sql
+    return this.sql
       .exec<{ username: string }>(
         `SELECT username FROM inboxes WHERE username > ? ORDER BY username LIMIT ?`,
         after,
@@ -68,6 +79,6 @@ export class InboxRegistry extends DurableObject<Env> {
   }
 
   count(): number {
-    return this.ctx.storage.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM inboxes`).one().n;
+    return this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM inboxes`).one().n;
   }
 }
