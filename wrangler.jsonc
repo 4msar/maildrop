@@ -82,8 +82,8 @@
         // Origins allowed to create inboxes and call the API cross-origin (comma-separated).
         // The site's own origin is always allowed.
         "ALLOWED_ORIGINS": "https://maildrop.msar.me",
-        // Optional. Turnstile widget site key; also needs the TURNSTILE_SECRET_KEY secret.
-        // "TURNSTILE_SITE_KEY": "<your-site-key>",
+        // Turnstile widget site key (public). Forks: use your own or remove it. Also needs the TURNSTILE_SECRET_KEY secret.
+        "TURNSTILE_SITE_KEY": "0x4AAAAAAB0M8WqK7YNJIssq",
         // ZONE_ID, CF_TOKEN, ADMIN_TOKEN and TURNSTILE_SECRET_KEY are secrets: see .dev.vars.example.
         // Mail for any other domain: "reject", "forward" (to FORWARD_TO) or "drop".
         "ORPHANED_EMAIL_ACTION": "forward",
