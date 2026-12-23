@@ -45,6 +45,21 @@ function clientKey(c: Context<AppEnv>): string {
   return c.req.header("cf-connecting-ip") ?? "unknown";
 }
 
+/**
+ * Hourly creation limit for this client's IP. A TLS fingerprint identifies client software, not
+ * a person, so it never blocks by itself: it only lowers the per-IP limit while unusually many
+ * IPs create inboxes with the same one. Missing in local development.
+ */
+async function creationLimit(c: Context<AppEnv>): Promise<number> {
+  const { maxInboxesPerHour, maxInboxesPerHourSharedTls, sharedTlsIpThreshold } = getLimits(c.env);
+  const fingerprint = c.req.raw.cf?.tlsClientExtensionsSha1;
+  if (typeof fingerprint !== "string" || !fingerprint) return maxInboxesPerHour;
+  const ips = await c.env.CREATION_LIMITER.getByName(`tls:${fingerprint}`).countIps(clientKey(c), CREATE_WINDOW_MS);
+  if (ips < sharedTlsIpThreshold) return maxInboxesPerHour;
+  log("warn", "creation.shared_tls", { fingerprint, ips });
+  return Math.min(maxInboxesPerHour, maxInboxesPerHourSharedTls);
+}
+
 // ---------------------------------------------------------------- middleware
 
 app.use(
@@ -168,7 +183,7 @@ app.post("/inboxes", bodyLimit({ maxSize: 4096, onError: (c) => fail(c, 413, "ba
   // Hourly creation limit per client. Opening an inbox that already exists does not count.
   const existing = await stub.getInbox(username, domainFor(c));
   if (!existing.ok) {
-    const max = getLimits(c.env).maxInboxesPerHour;
+    const max = await creationLimit(c);
     const quota = await c.env.CREATION_LIMITER.getByName(clientKey(c)).consume(max, CREATE_WINDOW_MS);
     if (!quota.ok) {
       const minutes = Math.max(1, Math.ceil(quota.retryAfterMs / 60_000));
@@ -177,7 +192,7 @@ app.post("/inboxes", bodyLimit({ maxSize: 4096, onError: (c) => fail(c, 413, "ba
         c,
         429,
         "rate_limited",
-        `You can create ${max} inboxes per hour. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
+        `You can create ${max} inbox${max === 1 ? "" : "es"} per hour. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
       );
     }
   }

@@ -32,6 +32,9 @@ export const CREATE_WINDOW_MS = HOUR_MS;
 
 export interface Limits {
     maxInboxesPerHour: number;
+    /** IPs per hour sharing a TLS fingerprint before those IPs get the tighter limit below. */
+    sharedTlsIpThreshold: number;
+    maxInboxesPerHourSharedTls: number;
     maxMessageBytes: number;
     maxInboxBytes: number;
     maxMessagesPerInbox: number;
@@ -45,6 +48,8 @@ function intVar(value: string | undefined, fallback: number): number {
 export function getLimits(env: Env): Limits {
     return {
         maxInboxesPerHour: intVar(env.MAX_INBOXES_PER_HOUR, 5),
+        sharedTlsIpThreshold: intVar(env.SHARED_TLS_IP_THRESHOLD, 20),
+        maxInboxesPerHourSharedTls: intVar(env.MAX_INBOXES_PER_HOUR_SHARED_TLS, 2),
         // Email Routing rejects anything over 25 MiB before it reaches the Worker.
         maxMessageBytes: Math.min(
             intVar(env.MAX_MESSAGE_BYTES, 10 * 1024 * 1024),

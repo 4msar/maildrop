@@ -70,6 +70,10 @@
         "MAX_MESSAGES_PER_INBOX": "100",
         // New inboxes each client IP may create per rolling hour (opening an existing one is free).
         "MAX_INBOXES_PER_HOUR": "5",
+        // Once this many IPs with the same TLS fingerprint create inboxes within an hour, each of
+        // them gets the lower hourly limit.
+        "SHARED_TLS_IP_THRESHOLD": "20",
+        "MAX_INBOXES_PER_HOUR_SHARED_TLS": "2",
         // Optional. Domain that inboxes receive mail at. Defaults to the host of SITE_URL,
         // then the host the UI is opened on (or, for inbound mail, the recipient's domain).
         // "MAIL_DOMAIN": "mail.example.com",

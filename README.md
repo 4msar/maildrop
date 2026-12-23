@@ -302,6 +302,8 @@ Tests run inside the real Workers runtime through `@cloudflare/vitest-plugin`, w
 - **Routing** (`routing.test.ts`): the Email Routing client against an in-memory fake of the
   Cloudflare API (create, reuse an existing rule, pagination, delete, errors), and the
   "not configured" path.
+- **Creation limits** (`limiter.test.ts`): the hourly per-IP limit, and the lower one for IPs that
+  share a TLS fingerprint.
 - **Turnstile** (`turnstile.test.ts`): missing, rejected and valid tokens, siteverify failures and
   partial configuration, against a fake siteverify.
 - **Admin** (`admin.test.ts`): token checks, `limit` validation, dry run, batched wiping.
@@ -327,6 +329,8 @@ Locally, put any of them in `.dev.vars` (copy `.dev.vars.example`).
 | `MAX_INBOX_BYTES`        | var    | `52428800` (50 MiB)                                         | Storage quota per inbox.                                                                                                 |
 | `MAX_MESSAGES_PER_INBOX` | var    | `100`                                                       | Message quota per inbox.                                                                                                 |
 | `MAX_INBOXES_PER_HOUR`   | var    | `5`                                                         | New inboxes each client IP may create per rolling hour. Opening an inbox that already exists does not count.             |
+| `SHARED_TLS_IP_THRESHOLD` | var   | `20`                                                        | Different IPs per hour that may create inboxes with the same TLS fingerprint before each gets the lower limit below. |
+| `MAX_INBOXES_PER_HOUR_SHARED_TLS` | var | `2`                                                   | Hourly limit per IP once that threshold is reached. Set it to `MAX_INBOXES_PER_HOUR` to turn tightening off. |
 | `ZONE_ID`, `CF_TOKEN`    | secret | unset (off)                                                 | Create a per-address Email Routing rule for each inbox. See [step 4b](#4b-optional-per-address-routing-rules-needed-on-a-subdomain). |
 | `ADMIN_TOKEN`            | secret | unset (off)                                                 | Enables `POST /api/admin/cleanup`. See [Manual cleanup](#manual-cleanup).                                                |
 | `TURNSTILE_SITE_KEY`     | var    | unset (off)                                                 | Site key of a [Turnstile](https://developers.cloudflare.com/turnstile/) widget that covers the UI's hostname. |
@@ -559,6 +563,11 @@ and eventually consistent ("not an accurate accounting system").
   limiting binding only supports 10 s or 60 s periods. Reopening an existing inbox is free.
   People behind NAT or a VPN share that budget. The limiter is approximate by design, so it
   won't stop a distributed abuser on its own.
+- **TLS fingerprint.** `cf.tlsClientExtensionsSha1` identifies client software, not a person, so
+  it is never a key of its own. When 20 or more IPs create inboxes with the same fingerprint
+  within an hour (`SHARED_TLS_IP_THRESHOLD`), each of those IPs is limited to 2 per hour instead
+  of 5, and `creation.shared_tls` is logged with the IP count. A common browser build can reach
+  the threshold too, so tune it from those logs.
 - **Turnstile.** With both keys set, every `POST /api/inboxes` needs a fresh token. A missing
   or bad token gets `403`, and creation is refused with `503` while verification is
   unavailable. Most visitors see nothing; some have to click a checkbox.
