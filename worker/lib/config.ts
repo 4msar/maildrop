@@ -83,6 +83,19 @@ export function mailDomain(env: Env, fallbackHost: string): string {
     ).hostname.toLowerCase();
 }
 
+/** Origins allowed to use the API from a browser: ALLOWED_ORIGINS plus the site's own origin. */
+export function allowedOrigins(env: Env, requestOrigin: string): Set<string> {
+    const origins = new Set([siteOrigin(env, requestOrigin), requestOrigin]);
+    for (const value of (env.ALLOWED_ORIGINS ?? "").split(",")) {
+        try {
+            if (value.trim()) origins.add(new URL(value.trim()).origin);
+        } catch {
+            // Ignore invalid entries.
+        }
+    }
+    return origins;
+}
+
 export type OrphanedEmailAction = "reject" | "forward" | "drop";
 
 /** What to do with mail addressed to a domain other than the mail domain. Defaults to "reject". */

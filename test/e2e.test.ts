@@ -1,5 +1,6 @@
 // End-to-end through the Worker's real fetch() and email() handlers.
 
+import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { api, buildEmail, createInbox, deliver } from "./helpers";
 
@@ -14,6 +15,29 @@ describe("inbox creation", () => {
     expect(body.inbox.address).toMatch(/^[a-z]+-[a-z]+-\d{4}@mail\.example\.com$/);
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  it("rejects creation without an allowed Origin", async () => {
+    const post = (headers: Record<string, string>) =>
+      api("/api/inboxes", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: "{}" });
+    expect((await post({ origin: "https://evil.example" })).status).toBe(403);
+    expect((await post({ origin: "https://maildrop.msar.me" })).status).toBe(200);
+    expect((await post({ origin: "https://mail.example.com", "sec-fetch-site": "cross-site" })).status).toBe(403);
+    const noOrigin = await exports.default.fetch(
+      new Request("https://mail.example.com/api/inboxes", { method: "POST", body: "{}" }),
+    );
+    expect(noOrigin.status).toBe(403);
+    expect(((await noOrigin.json()) as any).error).toBe("forbidden");
+  });
+
+  it("sends CORS headers only to allowed origins", async () => {
+    const preflight = (origin: string) =>
+      api("/api/inboxes", {
+        method: "OPTIONS",
+        headers: { origin, "access-control-request-method": "POST" },
+      });
+    expect((await preflight("https://maildrop.msar.me")).headers.get("access-control-allow-origin")).toBe("https://maildrop.msar.me");
+    expect((await preflight("https://evil.example")).headers.get("access-control-allow-origin")).toBeNull();
   });
 
   it("creates a custom inbox, normalizing case", async () => {

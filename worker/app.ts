@@ -3,8 +3,9 @@
 
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { cors } from "hono/cors";
 import type { ApiError, ApiErrorCode, ConfigResponse } from "../shared/api-types";
-import { CREATE_WINDOW_MS, HEARTBEAT_INTERVAL_MS, INBOX_TTL_MS, getLimits, mailDomain } from "./lib/config";
+import { CREATE_WINDOW_MS, HEARTBEAT_INTERVAL_MS, INBOX_TTL_MS, allowedOrigins, getLimits, mailDomain } from "./lib/config";
 import { isValidMessageId, parseAttachmentIndex } from "./lib/ids";
 import { errorFields, log } from "./lib/log";
 import { extractAttachment } from "./lib/mime";
@@ -18,7 +19,7 @@ export const app = new Hono<AppEnv>().basePath("/api");
 
 const INLINE_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
-function fail(c: Context<AppEnv>, status: 400 | 401 | 404 | 410 | 413 | 429 | 500, error: ApiErrorCode, message: string) {
+function fail(c: Context<AppEnv>, status: 400 | 401 | 403 | 404 | 410 | 413 | 429 | 500, error: ApiErrorCode, message: string) {
   return c.json<ApiError>({ error, message }, status);
 }
 
@@ -33,6 +34,10 @@ function domainFor(c: Context<AppEnv>): string {
   return mailDomain(c.env, new URL(c.req.url).hostname);
 }
 
+function isAllowedOrigin(c: Context<AppEnv>, origin: string | undefined): origin is string {
+  return !!origin && allowedOrigins(c.env, new URL(c.req.url).origin).has(origin);
+}
+
 function clientKey(c: Context<AppEnv>): string {
   // Anonymous service: the client IP is the only available key. Shared IPs (NAT, VPN)
   // share a budget; the limits below are set generously for that reason.
@@ -40,6 +45,16 @@ function clientKey(c: Context<AppEnv>): string {
 }
 
 // ---------------------------------------------------------------- middleware
+
+app.use(
+  "*",
+  cors({
+    origin: (origin, c) => (isAllowedOrigin(c, origin) ? origin : null),
+    allowMethods: ["GET", "POST", "DELETE", "OPTIONS"],
+    allowHeaders: ["Content-Type", "Accept"],
+    maxAge: 86400,
+  }),
+);
 
 app.use("*", async (c, next) => {
   const started = Date.now();
@@ -92,6 +107,17 @@ app.get("/config", (c) => {
 });
 
 /** Create or open an inbox. Body: { "username"?: string }. Omit username for a random one. */
+/**
+ * Inbox creation is only for the website: browsers always send Origin on POST, so a missing
+ * or foreign Origin means the request did not come from an allowed page.
+ */
+app.post("/inboxes", async (c, next) => {
+  if (!isAllowedOrigin(c, c.req.header("origin")) || c.req.header("sec-fetch-site") === "cross-site") {
+    return fail(c, 403, "forbidden", "Inboxes can only be created from the website.");
+  }
+  await next();
+});
+
 app.post("/inboxes", bodyLimit({ maxSize: 1024, onError: (c) => fail(c, 413, "bad_request", "Body too large.") }), async (c) => {
   const { success } = await c.env.CREATE_LIMITER.limit({ key: clientKey(c) });
   if (!success) return fail(c, 429, "rate_limited", "Too many inboxes created. Try again in a minute.");

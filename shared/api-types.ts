@@ -54,6 +54,7 @@ export type ApiErrorCode =
   | "inbox_expired"
   | "rate_limited"
   | "unauthorized"
+  | "forbidden"
   | "bad_request"
   | "internal_error";
 

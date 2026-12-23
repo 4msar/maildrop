@@ -75,6 +75,9 @@
         // "MAIL_DOMAIN": "mail.example.com",
         // Optional. Public origin for canonical/Open Graph URLs. Defaults to the request origin.
         // "SITE_URL": "https://mail.example.com",
+        // Origins allowed to create inboxes and call the API cross-origin (comma-separated).
+        // The site's own origin is always allowed.
+        "ALLOWED_ORIGINS": "https://maildrop.msar.me",
         // ZONE_ID, CF_TOKEN and ADMIN_TOKEN are secrets: see .dev.vars.example.
         // Mail for any other domain: "reject", "forward" (to FORWARD_TO) or "drop".
         "ORPHANED_EMAIL_ACTION": "forward",

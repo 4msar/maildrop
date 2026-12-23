@@ -86,8 +86,12 @@ export async function deliver(to: string, raw: string | Uint8Array, opts: { from
   return msg;
 }
 
+export const ORIGIN = `https://${DOMAIN}`;
+
 export function api(path: string, init?: RequestInit): Promise<Response> {
-  return exports.default.fetch(new Request(`https://${DOMAIN}${path}`, init));
+  const req = new Request(`https://${DOMAIN}${path}`, init);
+  if (req.method === "POST" && !req.headers.has("origin")) req.headers.set("origin", ORIGIN);
+  return exports.default.fetch(req);
 }
 
 export async function createInbox(username?: string) {
