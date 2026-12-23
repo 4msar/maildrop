@@ -16,6 +16,9 @@ interface Env {
     ACCOUNT_ID?: string;
     /** Bearer token for POST /api/admin/cleanup. The route is disabled (404) when unset. */
     ADMIN_TOKEN?: string;
+    /** Turnstile widget keys. Inbox creation requires a challenge when both are set. */
+    TURNSTILE_SITE_KEY?: string;
+    TURNSTILE_SECRET_KEY?: string;
     /** Comma-separated, verified Email Routing destination addresses for ORPHANED_EMAIL_ACTION=forward. */
     FORWARD_TO?: string;
 }

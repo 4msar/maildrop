@@ -21,6 +21,11 @@
 # Use a long random value, e.g. `openssl rand -hex 32`. The route returns 404 when unset.
 # ADMIN_TOKEN=
 #
+# Turnstile challenge on inbox creation; off unless both are set. These are Cloudflare's public
+# always-pass test keys.
+# TURNSTILE_SITE_KEY=1x00000000000000000000AA
+# TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+#
 # Mail for a domain other than MAIL_DOMAIN (or the host of SITE_URL) is "orphaned".
 # ORPHANED_EMAIL_ACTION is one of reject (default), forward or drop.
 # ORPHANED_EMAIL_ACTION=drop

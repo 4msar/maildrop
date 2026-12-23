@@ -55,6 +55,8 @@ export type ApiErrorCode =
   | "rate_limited"
   | "unauthorized"
   | "forbidden"
+  | "challenge_failed"
+  | "challenge_unavailable"
   | "bad_request"
   | "internal_error";
 
@@ -72,9 +74,14 @@ export interface ApiError {
  */
 export type RoutingStatus = "enabled" | "disabled" | "not_configured" | "unknown";
 
+/** Turnstile action name for inbox creation. */
+export const TURNSTILE_ACTION = "create-inbox";
+
 export interface ConfigResponse {
   domain: string;
   ttlHours: number;
   heartbeatIntervalMinutes: number;
   maxMessageBytes: number;
+  /** Null when Turnstile is off. */
+  turnstileSiteKey: string | null;
 }

@@ -82,7 +82,8 @@ maildrop/
 │       ├── ids.ts              Message id generation and validation
 │       ├── log.ts              Structured JSON logging (no message content)
 │       ├── mime.ts             postal-mime parsing, truncation, attachment extraction
-│       └── routing.ts          Cloudflare API client for Email Routing rules
+│       ├── routing.ts          Cloudflare API client for Email Routing rules
+│       └── turnstile.ts        Turnstile token verification
 ├── src/                        React app
 │   ├── App.tsx, main.tsx, index.css
 │   ├── hooks/
@@ -96,6 +97,7 @@ maildrop/
 │   ├── lifecycle.test.ts       Heartbeats, concurrency, alarm expiry, cron
 │   ├── e2e.test.ts             Full API + email handler flows, inbox deletion
 │   ├── routing.test.ts         Email Routing client (against a fake API)
+│   ├── turnstile.test.ts       Turnstile on inbox creation
 │   ├── admin.test.ts           Admin cleanup: auth, dry run, batching
 │   └── helpers.ts
 └── scripts/sample.eml          Sample message for local testing
@@ -300,6 +302,8 @@ Tests run inside the real Workers runtime through `@cloudflare/vitest-plugin`, w
 - **Routing** (`routing.test.ts`): the Email Routing client against an in-memory fake of the
   Cloudflare API (create, reuse an existing rule, pagination, delete, errors), and the
   "not configured" path.
+- **Turnstile** (`turnstile.test.ts`): missing, rejected and valid tokens, siteverify failures and
+  partial configuration, against a fake siteverify.
 - **Admin** (`admin.test.ts`): token checks, `limit` validation, dry run, batched wiping.
 
 `vitest.config.ts` sets `MAIL_DOMAIN=mail.example.com` and `ORPHANED_EMAIL_ACTION=reject`, and blanks `ZONE_ID` and `CF_TOKEN`, so
@@ -325,6 +329,8 @@ Locally, put any of them in `.dev.vars` (copy `.dev.vars.example`).
 | `MAX_INBOXES_PER_HOUR`   | var    | `5`                                                         | New inboxes each client IP may create per rolling hour. Opening an inbox that already exists does not count.             |
 | `ZONE_ID`, `CF_TOKEN`    | secret | unset (off)                                                 | Create a per-address Email Routing rule for each inbox. See [step 4b](#4b-optional-per-address-routing-rules-needed-on-a-subdomain). |
 | `ADMIN_TOKEN`            | secret | unset (off)                                                 | Enables `POST /api/admin/cleanup`. See [Manual cleanup](#manual-cleanup).                                                |
+| `TURNSTILE_SITE_KEY`     | var    | unset (off)                                                 | Site key of a [Turnstile](https://developers.cloudflare.com/turnstile/) widget that covers the UI's hostname. |
+| `TURNSTILE_SECRET_KEY`   | secret | unset (off)                                                 | Secret key of the same widget. With both set, `POST /api/inboxes` requires a challenge; with only one, it stays off and `turnstile.misconfigured` is logged. |
 | `ORPHANED_EMAIL_ACTION`  | var    | `reject` (`wrangler.jsonc` sets `drop`)                     | What to do with mail for a domain other than `MAIL_DOMAIN`: `reject`, `forward` or `drop`.                               |
 | `FORWARD_TO`             | var    | unset                                                       | Comma-separated addresses for `forward`. Each must be a verified Email Routing destination; with none, mail is rejected. |
 
@@ -552,8 +558,10 @@ and eventually consistent ("not an accurate accounting system").
   exact: a `CreationLimiter` Durable Object per IP keeps the timestamps, because the rate
   limiting binding only supports 10 s or 60 s periods. Reopening an existing inbox is free.
   People behind NAT or a VPN share that budget. The limiter is approximate by design, so it
-  won't stop a distributed abuser. Consider Turnstile on inbox creation, or WAF rate-limiting
-  rules, if abuse appears.
+  won't stop a distributed abuser on its own.
+- **Turnstile.** With both keys set, every `POST /api/inboxes` needs a fresh token. A missing
+  or bad token gets `403`, and creation is refused with `503` while verification is
+  unavailable. Most visitors see nothing; some have to click a checkbox.
 - **Bounces.** `setReject()` returns a permanent SMTP error, so senders don't retry. That
   includes the rare "temporary storage problem" case.
 - **Spam and abuse.** There is no spam filtering. Mail is accepted only for inboxes someone
@@ -580,7 +588,7 @@ account, and real SMTP delivery has not been tested. Before calling it productio
    at 200 per zone.
 2. Run a real deliverability test from Gmail and Outlook, including an attachment close to
    10 MiB, to confirm parse time stays within your plan's CPU limit.
-3. Decide on abuse handling: Turnstile, an abuse address, and a takedown procedure.
+3. Decide on abuse handling: Turnstile (set both keys), an abuse address, and a takedown procedure.
 4. Watch `cron.cleanup` for a few days. `expired` should stay near 0 because alarms do the
    work. A rising `failed` count means a real problem.
 5. Limits to know about at scale:

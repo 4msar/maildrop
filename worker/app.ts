@@ -9,6 +9,7 @@ import { CREATE_WINDOW_MS, HEARTBEAT_INTERVAL_MS, INBOX_TTL_MS, allowedOrigins, 
 import { isValidMessageId, parseAttachmentIndex } from "./lib/ids";
 import { errorFields, log } from "./lib/log";
 import { extractAttachment } from "./lib/mime";
+import { turnstileKeys, verifyTurnstile } from "./lib/turnstile";
 import { checkUsername, randomUsername } from "../shared/username";
 import type { InboxFailure } from "./inbox";
 import { runAdminCleanup } from "./admin";
@@ -19,7 +20,7 @@ export const app = new Hono<AppEnv>().basePath("/api");
 
 const INLINE_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
-function fail(c: Context<AppEnv>, status: 400 | 401 | 403 | 404 | 410 | 413 | 429 | 500, error: ApiErrorCode, message: string) {
+function fail(c: Context<AppEnv>, status: 400 | 401 | 403 | 404 | 410 | 413 | 429 | 500 | 503, error: ApiErrorCode, message: string) {
   return c.json<ApiError>({ error, message }, status);
 }
 
@@ -103,10 +104,14 @@ app.get("/config", (c) => {
     ttlHours: INBOX_TTL_MS / 3_600_000,
     heartbeatIntervalMinutes: HEARTBEAT_INTERVAL_MS / 60_000,
     maxMessageBytes: limits.maxMessageBytes,
+    turnstileSiteKey: turnstileKeys(c.env)?.siteKey ?? null,
   });
 });
 
-/** Create or open an inbox. Body: { "username"?: string }. Omit username for a random one. */
+/**
+ * Create or open an inbox. Body: { "username"?: string, "turnstileToken"?: string }. Omit
+ * username for a random one. The token is required when Turnstile is configured.
+ */
 /**
  * Inbox creation is only for the website: browsers always send Origin on POST, so a missing
  * or foreign Origin means the request did not come from an allowed page.
@@ -118,11 +123,11 @@ app.post("/inboxes", async (c, next) => {
   await next();
 });
 
-app.post("/inboxes", bodyLimit({ maxSize: 1024, onError: (c) => fail(c, 413, "bad_request", "Body too large.") }), async (c) => {
+app.post("/inboxes", bodyLimit({ maxSize: 4096, onError: (c) => fail(c, 413, "bad_request", "Body too large.") }), async (c) => {
   const { success } = await c.env.CREATE_LIMITER.limit({ key: clientKey(c) });
   if (!success) return fail(c, 429, "rate_limited", "Too many inboxes created. Try again in a minute.");
 
-  let body: { username?: unknown } = {};
+  let body: { username?: unknown; turnstileToken?: unknown } = {};
   if (c.req.header("content-type")?.includes("application/json")) {
     try {
       body = (await c.req.json()) ?? {};
@@ -147,6 +152,15 @@ app.post("/inboxes", bodyLimit({ maxSize: 1024, onError: (c) => fail(c, 413, "ba
       );
     }
     username = check.username;
+  }
+
+  const turnstile = turnstileKeys(c.env);
+  if (turnstile) {
+    const result = await verifyTurnstile(turnstile.secret, body.turnstileToken, c.req.header("cf-connecting-ip"));
+    if (result === "rejected") return fail(c, 403, "challenge_failed", "The security check failed. Please try again.");
+    if (result === "unavailable") {
+      return fail(c, 503, "challenge_unavailable", "The security check is unavailable. Try again in a moment.");
+    }
   }
 
   const stub = c.env.INBOX.getByName(username);

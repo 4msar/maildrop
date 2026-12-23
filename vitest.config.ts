@@ -20,6 +20,9 @@ export default defineConfig({
           // Never call the real Cloudflare API from tests, even when .dev.vars has credentials.
           ZONE_ID: "",
           CF_TOKEN: "",
+          // Turnstile has its own tests, with a fake siteverify.
+          TURNSTILE_SITE_KEY: "",
+          TURNSTILE_SECRET_KEY: "",
           ADMIN_TOKEN: "test-admin-token",
           ORPHANED_EMAIL_ACTION: "reject",
           FORWARD_TO: "",

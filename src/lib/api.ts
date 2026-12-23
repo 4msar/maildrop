@@ -1,4 +1,5 @@
 import type { ApiError, ConfigResponse, InboxInfo, MessageDetail, MessageSummary, RoutingStatus } from "../../shared/api-types";
+import { getTurnstileToken } from "./turnstile";
 
 export class ApiRequestError extends Error {
   readonly status: number;
@@ -37,15 +38,29 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 const inboxPath = (username: string) => `/api/inboxes/${encodeURIComponent(username)}`;
 
-export const api = {
-  config: () => request<ConfigResponse>("/api/config"),
+let configRequest: Promise<ConfigResponse> | null = null;
 
-  openInbox: (username?: string) =>
-    request<{ inbox: InboxInfo; routing: RoutingStatus }>("/api/inboxes", {
+/** Loaded once per page; a failed request is retried on the next call. */
+function config(): Promise<ConfigResponse> {
+  configRequest ??= request<ConfigResponse>("/api/config").catch((err) => {
+    configRequest = null;
+    throw err;
+  });
+  return configRequest;
+}
+
+export const api = {
+  config,
+
+  openInbox: async (username?: string) => {
+    const { turnstileSiteKey } = await config();
+    const turnstileToken = turnstileSiteKey ? await getTurnstileToken(turnstileSiteKey) : undefined;
+    return request<{ inbox: InboxInfo; routing: RoutingStatus }>("/api/inboxes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(username ? { username } : {}),
-    }),
+      body: JSON.stringify({ username, turnstileToken }),
+    });
+  },
 
   /** Reads an inbox without extending its life (unlike heartbeat). */
   getInbox: (username: string) => request<{ inbox: InboxInfo }>(inboxPath(username)),
